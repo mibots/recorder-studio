@@ -1,0 +1,18 @@
+{
+  "name": "recorder-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "小四牧人笛互動學習網：3D 第一視角指法模擬 × 即時麥克風音準與入拍分析",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

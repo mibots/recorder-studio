@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四牧人笛互動室 · 3D 第一視角指法 × 即時音準入拍分析</title>
+  <meta name="description" content="專為香港小學四年級音樂課設計的第一視角高音牧人笛互動學習網：3D 雙手指法動畫、背面 0 號拇指半孔視角、英式/德式指法切換，配合即時麥克風音準與入拍分析，內置《Amazing Grace》與《父母恩》教材曲目。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23162a21'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23fde68a'>♪</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Stage: 3D First-Person Viewport + PiP + Live Score & Pitch/Rhythm Analyzer -->
+    <main class="stage-pane">
+      <header class="stage-topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">♪</span>
+          <div>
+            <h1>小四牧人笛互動室</h1>
+            <p class="brand-sub">高音牧人笛 · 第一視角指法 × 即時音準入拍分析</p>
+          </div>
+        </div>
+        <div class="stage-actions">
+          <button id="btn-mic-quick" class="chip-btn" type="button" title="開啟或關閉麥克風即時收音">
+            <span class="mic-dot" id="mic-dot"></span>
+            <span id="mic-btn-label">開啟麥克風</span>
+          </button>
+          <button id="btn-reset-view" class="chip-btn" type="button">歸位回正</button>
+          <button id="btn-mute" class="chip-btn" type="button">聲音：開</button>
+        </div>
+      </header>
+
+      <!-- 3D Viewport Container -->
+      <section class="viewport-wrap" aria-label="3D 第一視角牧人笛畫面">
+        <canvas id="recorder-canvas"></canvas>
+
+        <!-- Classroom Count-in Banner ("點笛 → 吸氣") -->
+        <div id="countin-overlay" class="countin-overlay hidden" aria-live="polite">
+          <div class="countin-pills" id="countin-pills"></div>
+          <p class="countin-caption" id="countin-caption">留意領袖點笛打拍子，準備一齊開始！</p>
+        </div>
+
+        <!-- Subtle interaction hint -->
+        <div class="viewport-hint">
+          <span>拖曳可微調角度 · 點擊音孔可切換按指</span>
+          <span class="hand-legend">
+            <i class="swatch left"></i>左手 (0–3)
+            <i class="swatch right"></i>右手 (4–7)
+            <i class="swatch half"></i>半孔
+          </span>
+        </div>
+
+        <!-- Bottom-Left PiP: Back Thumb Hole (0) -->
+        <aside class="pip-card" aria-label="背面 0 號拇指孔視角">
+          <div class="pip-header">
+            <span class="pip-title">背面 0 號孔（左拇指）</span>
+            <span id="thumb-state-badge" class="thumb-badge closed">按實</span>
+          </div>
+          <canvas id="pip-canvas" width="220" height="162"></canvas>
+          <div class="pip-controls">
+            <button id="btn-transparent-back" class="pip-btn" type="button">透明背面</button>
+            <button id="btn-pip-zoom" class="pip-btn" type="button">拉近</button>
+          </div>
+        </aside>
+
+        <!-- Bottom-Right Blow Button -->
+        <div class="blow-dock">
+          <button id="btn-blow" class="blow-btn" type="button">
+            <span class="blow-main">吹氣</span>
+            <span class="blow-sub">按住不放 / Space</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Bottom Live Analyzer & Scrolling Score Panel -->
+      <section id="analyzer-panel" class="analyzer-panel">
+        <div class="analyzer-top">
+          <div class="target-vs-actual">
+            <div class="readout-box">
+              <span class="readout-label">目標音</span>
+              <strong id="readout-target" class="readout-val">G</strong>
+              <span id="readout-target-hz" class="readout-hz">784.0 Hz</span>
+            </div>
+            <span class="vs-sep">vs</span>
+            <div class="readout-box">
+              <span class="readout-label">實奏音（麥克風）</span>
+              <strong id="readout-actual" class="readout-val muted">--</strong>
+              <span id="readout-actual-hz" class="readout-hz">未收音</span>
+            </div>
+          </div>
+
+          <div class="meters-group">
+            <div class="meter-item">
+              <div class="meter-head">
+                <span>音準</span>
+                <strong id="meter-pitch-text" class="meter-status">--</strong>
+              </div>
+              <div class="meter-track">
+                <div class="meter-center-mark"></div>
+                <div id="meter-pitch-needle" class="meter-needle" style="left: 50%;"></div>
+              </div>
+            </div>
+
+            <div class="meter-item">
+              <div class="meter-head">
+                <span>入拍</span>
+                <strong id="meter-rhythm-text" class="meter-status">--</strong>
+              </div>
+              <div class="meter-track">
+                <div class="meter-center-mark"></div>
+                <div id="meter-rhythm-needle" class="meter-needle" style="left: 50%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="eval-legend" aria-label="評分圖例">
+            <span class="lg ok">✓ 準</span>
+            <span class="lg sharp">↑ 偏高</span>
+            <span class="lg flat">↓ 偏低</span>
+            <span class="lg wrong">× 錯音</span>
+          </div>
+        </div>
+
+        <!-- Scrolling Musical Score (visible in Play-Along mode) -->
+        <div id="score-drawer" class="score-drawer hidden">
+          <div class="score-meta-bar">
+            <span id="score-active-title" class="score-title">Amazing Grace</span>
+            <span id="score-live-tip" class="score-live-tip">留意領袖點笛數拍，準備吸氣後吹奏</span>
+            <span id="score-progress-badge" class="score-progress">0 / 0 音</span>
+          </div>
+          <div id="score-scroll-container" class="score-scroll-container"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Control Sidebar -->
+    <aside class="control-pane" aria-label="牧人笛控制面板">
+      <!-- Mode Tabs -->
+      <nav class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="learn" role="tab" aria-selected="true" id="tab-learn">學指法</button>
+        <button class="mode-tab" data-mode="quiz" role="tab" aria-selected="false" id="tab-quiz">考考我</button>
+        <button class="mode-tab" data-mode="play" role="tab" aria-selected="false" id="tab-play">跟著吹</button>
+      </nav>
+
+      <!-- Global Fingering Standard & Label Mode -->
+      <div class="settings-strip">
+        <div class="segmented" role="group" aria-label="指法系統">
+          <button id="btn-sys-baroque" class="seg-btn active" type="button">英式 B</button>
+          <button id="btn-sys-german" class="seg-btn" type="button">德式 G</button>
+        </div>
+        <div class="segmented" role="group" aria-label="音名顯示">
+          <button id="btn-lbl-pitch" class="seg-btn active" type="button">音名 CDE</button>
+          <button id="btn-lbl-solfege" class="seg-btn" type="button">唱名 DoReMi</button>
+          <button id="btn-lbl-both" class="seg-btn" type="button">雙顯</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: LEARN FINGERING -->
+      <div id="panel-learn" class="tab-panel active">
+        <div class="note-hero">
+          <div id="learn-mini-staff" class="mini-staff-box"></div>
+          <div class="note-hero-info">
+            <span id="learn-note-badge" class="note-tag">小四核心音</span>
+            <div class="note-big-row">
+              <strong id="learn-note-title" class="note-big-name">G</strong>
+              <span id="learn-note-sub" class="note-sub-name">中音 G · So</span>
+            </div>
+            <div class="breath-pill">氣息：<span id="learn-breath">自然平穩</span></div>
+          </div>
+        </div>
+
+        <p id="learn-tip-box" class="tip-banner">左手全按 0–3 孔，右手完全放開（右拇指輕托笛身保持平衡）。</p>
+
+        <div class="section-block">
+          <div class="section-head">
+            <h2>選擇音符</h2>
+            <span class="section-hint">★ 金框為小四教材重點音</span>
+          </div>
+          <div id="note-grid" class="note-grid"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head">
+            <h2>手動按指測試</h2>
+            <span class="section-hint">點 0 號孔可切「放開 / 按實 / 半孔」</span>
+          </div>
+          <div class="hands-grid">
+            <div class="hand-col">
+              <span class="hand-label left">左手（上方）</span>
+              <div id="left-finger-btns" class="finger-list"></div>
+            </div>
+            <div class="hand-col">
+              <span class="hand-label right">右手（下方）</span>
+              <div id="right-finger-btns" class="finger-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: QUIZ ME -->
+      <div id="panel-quiz" class="tab-panel">
+        <div class="quiz-header">
+          <div class="quiz-stat">
+            <span>答對</span>
+            <strong id="quiz-score">0</strong>
+          </div>
+          <div class="quiz-stat">
+            <span>連對</span>
+            <strong id="quiz-streak">0</strong>
+          </div>
+          <div class="quiz-scope-wrap">
+            <select id="quiz-scope" aria-label="測驗音域">
+              <option value="grade4-new">小四新音 (D, E, D', E')</option>
+              <option value="grade4-core" selected>小四全曲音域 (D–E')</option>
+              <option value="all">全部音域 (C–A')</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="quiz-prompt-card">
+          <p class="quiz-eyebrow">請按出以下音符的指法（或直接對住麥克風吹奏）</p>
+          <div class="quiz-target-row">
+            <div id="quiz-mini-staff" class="mini-staff-box"></div>
+            <div class="quiz-target-text">
+              <strong id="quiz-target-name" class="note-big-name">E</strong>
+              <span id="quiz-target-sub" class="note-sub-name">低音 E · Mi</span>
+            </div>
+          </div>
+          <div id="quiz-feedback" class="quiz-feedback">試下按鍵盤 V F D S / J K L ; 或點擊 3D 音孔！</div>
+        </div>
+
+        <div class="quiz-actions">
+          <button id="btn-quiz-check" class="primary-btn" type="button">檢查指法</button>
+          <button id="btn-quiz-hint" class="secondary-btn" type="button">顯示提示</button>
+          <button id="btn-quiz-next" class="secondary-btn" type="button">下一題</button>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head">
+            <h2>快速按指作答</h2>
+            <span class="section-hint">左手 V F D S · 右手 J K L ;</span>
+          </div>
+          <div class="hands-grid">
+            <div class="hand-col">
+              <span class="hand-label left">左手</span>
+              <div id="quiz-left-btns" class="finger-list"></div>
+            </div>
+            <div class="hand-col">
+              <span class="hand-label right">右手</span>
+              <div id="quiz-right-btns" class="finger-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PLAY ALONG + LIVE PITCH & RHYTHM ANALYZER -->
+      <div id="panel-play" class="tab-panel">
+        <div class="section-block">
+          <div class="section-head">
+            <h2>小四教材曲目</h2>
+            <span class="section-hint">選曲即顯示五線譜</span>
+          </div>
+          <div id="song-list" class="song-list"></div>
+        </div>
+
+        <!-- Custom Score Drawer -->
+        <div id="custom-score-box" class="custom-score-box hidden">
+          <label for="custom-score-input">輸入音名與拍數（用 <code>~</code> 代表圓滑線）：</label>
+          <textarea id="custom-score-input" rows="2">D:1 G:2 B:0.5~ G:0.5 B:2 A:1 G:2 E:1 D:2</textarea>
+          <button id="btn-apply-custom" class="secondary-btn full" type="button">套用自訂樂譜</button>
+        </div>
+
+        <p id="song-focus-tip" class="tip-banner"></p>
+
+        <div class="play-controls-card">
+          <div class="play-main-row">
+            <button id="btn-play-start" class="primary-btn flex-1" type="button">▶ 開始吹奏（含點笛數拍）</button>
+            <button id="btn-play-stop" class="secondary-btn" type="button" disabled>停止</button>
+          </div>
+
+          <div class="play-options-row">
+            <label class="toggle-check">
+              <input type="checkbox" id="chk-guide-synth" checked />
+              <span>示範笛聲</span>
+            </label>
+            <label class="toggle-check">
+              <input type="checkbox" id="chk-countin" checked />
+              <span>領袖點笛數拍</span>
+            </label>
+            <label class="toggle-check">
+              <input type="checkbox" id="chk-mic-grade" />
+              <span>麥克風評分</span>
+            </label>
+          </div>
+
+          <div class="speed-row">
+            <span>速度倍率</span>
+            <div class="segmented" id="speed-selector">
+              <button class="seg-btn" data-speed="0.6" type="button">0.6x</button>
+              <button class="seg-btn" data-speed="0.8" type="button">0.8x</button>
+              <button class="seg-btn active" data-speed="1.0" type="button">1.0x</button>
+              <button class="seg-btn" data-speed="1.2" type="button">1.2x</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Post-Performance Summary -->
+        <div id="play-summary" class="summary-card hidden">
+          <h3>本次吹奏評賞報告</h3>
+          <div class="summary-stats">
+            <div>
+              <span>音準準確</span>
+              <strong id="sum-pitch">--%</strong>
+            </div>
+            <div>
+              <span>入拍穩定</span>
+              <strong id="sum-rhythm">--%</strong>
+            </div>
+            <div>
+              <span>已評音符</span>
+              <strong id="sum-count">0</strong>
+            </div>
+          </div>
+          <p id="sum-comment" class="summary-comment"></p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
