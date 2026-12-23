@@ -15,10 +15,20 @@ import {
   computeScoreLayout,
   renderScrollingScore,
 } from './ui/staffRenderer.js';
+import {
+  NoteflightEmbedController,
+  parseNoteflightInput,
+  buildNoteflightImportUrl,
+  loadSavedNoteflightLibrary,
+  saveNoteflightLibrary,
+} from './ui/noteflightBridge.js';
 
 // ---- Application State ----
+const savedNf = loadSavedNoteflightLibrary();
+
 const state = {
   mode: 'learn', // 'learn' | 'quiz' | 'play'
+  playSource: 'noteflight', // 'noteflight' | 'builtin'
   system: 'baroque', // 'baroque' | 'german'
   labelMode: 'pitch', // 'pitch' | 'solfege' | 'both'
   selectedNoteId: 'G4',
@@ -26,6 +36,13 @@ const state = {
   isBlowing: false,
   muted: false,
   micActive: false,
+  micFollow3D: true,
+  lastMicFollowNoteId: null,
+
+  // Noteflight library
+  nfHost: savedNf.host || 'www.noteflight.com',
+  nfScores: savedNf.scores || [],
+  activeNfScoreId: null,
 
   // Quiz state
   quizTargetId: 'E4',
@@ -57,6 +74,16 @@ const recorder3D = new Recorder3DScene(
   }
 );
 
+const noteflightCtrl = new NoteflightEmbedController(
+  document.getElementById('noteflight-embed-container'),
+  {
+    onStatus: (_status, msg) => {
+      const tip = document.getElementById('score-live-tip');
+      if (tip) tip.textContent = msg;
+    },
+  }
+);
+
 // ---- DOM References ----
 const dom = {
   tabs: document.querySelectorAll('.mode-tab'),
@@ -67,12 +94,33 @@ const dom = {
   },
   btnMicQuick: document.getElementById('btn-mic-quick'),
   micBtnLabel: document.getElementById('mic-btn-label'),
+  btnMicFollow: document.getElementById('btn-mic-follow'),
+  liveBlowHud: document.getElementById('live-blow-hud'),
+  hudDetectedNote: document.getElementById('hud-detected-note'),
+  hudDetectedHz: document.getElementById('hud-detected-hz'),
+  hudPitchBadge: document.getElementById('hud-pitch-badge'),
+  hudRmsFill: document.getElementById('hud-rms-fill'),
+
   btnResetView: document.getElementById('btn-reset-view'),
   btnMute: document.getElementById('btn-mute'),
   btnTransparentBack: document.getElementById('btn-transparent-back'),
   btnPipZoom: document.getElementById('btn-pip-zoom'),
   thumbStateBadge: document.getElementById('thumb-state-badge'),
   btnBlow: document.getElementById('btn-blow'),
+
+  // Noteflight UI
+  btnSrcNoteflight: document.getElementById('btn-src-noteflight'),
+  btnSrcBuiltin: document.getElementById('btn-src-builtin'),
+  noteflightPanel: document.getElementById('noteflight-panel'),
+  builtinPlayPanel: document.getElementById('builtin-play-panel'),
+  noteflightEmbedContainer: document.getElementById('noteflight-embed-container'),
+  btnNfLogin: document.getElementById('btn-nf-login'),
+  nfHostInput: document.getElementById('nf-host-input'),
+  nfTitleInput: document.getElementById('nf-title-input'),
+  nfUrlInput: document.getElementById('nf-url-input'),
+  btnNfAdd: document.getElementById('btn-nf-add'),
+  nfSavedList: document.getElementById('nf-saved-list'),
+  nfImportList: document.getElementById('nf-import-list'),
 
   // Count-in overlay
   countinOverlay: document.getElementById('countin-overlay'),
@@ -659,7 +707,7 @@ function stopPlayback() {
   dom.btnPlayStop.disabled = true;
 }
 
-// ---- Microphone Live Loop ----
+// ---- Microphone Live Loop (Real-Time Blown-Note Detection) ----
 async function toggleMic(forceOn = null) {
   const wantOn = forceOn !== null ? forceOn : !state.micActive;
   if (wantOn) {
@@ -667,7 +715,8 @@ async function toggleMic(forceOn = null) {
       await analyzer.start();
       state.micActive = true;
       dom.btnMicQuick.classList.add('active');
-      dom.micBtnLabel.textContent = '麥克風收音中';
+      dom.micBtnLabel.textContent = '即時偵測中';
+      dom.liveBlowHud.classList.remove('hidden');
       dom.chkMicGrade.checked = true;
     } catch (err) {
       alert('無法啟動麥克風，請確認瀏覽器已允許存取麥克風權限。');
@@ -676,8 +725,15 @@ async function toggleMic(forceOn = null) {
   } else {
     analyzer.stop();
     state.micActive = false;
+    state.lastMicFollowNoteId = null;
     dom.btnMicQuick.classList.remove('active');
-    dom.micBtnLabel.textContent = '開啟麥克風';
+    dom.micBtnLabel.textContent = '即時偵測吹音';
+    dom.liveBlowHud.classList.add('hidden');
+    dom.hudDetectedNote.textContent = '--';
+    dom.hudDetectedHz.textContent = '等待吹奏…';
+    dom.hudPitchBadge.textContent = '收音中';
+    dom.hudPitchBadge.className = 'hud-badge';
+    dom.hudRmsFill.style.width = '0%';
     dom.readoutActual.textContent = '--';
     dom.readoutActual.classList.add('muted');
     dom.readoutActualHz.textContent = '未收音';
@@ -687,6 +743,7 @@ async function toggleMic(forceOn = null) {
     dom.meterRhythmText.textContent = '--';
     dom.meterRhythmText.className = 'meter-status';
     dom.meterRhythmNeedle.style.left = '50%';
+    if (!state.isBlowing && !state.isPlaying) recorder3D.setBlowing(false);
   }
 }
 
@@ -696,16 +753,44 @@ function micAnalysisLoop() {
   requestAnimationFrame(micAnalysisLoop);
   if (!state.micActive) return;
 
-  const target = getTargetNoteForAnalyzer();
+  // In Noteflight mode or free Learn mode with micFollow3D, judge pitch against the nearest blown note
+  const isGuidedEvaluation = (state.mode === 'play' && state.playSource === 'builtin' && state.isPlaying) || state.mode === 'quiz';
+  const target = isGuidedEvaluation ? getTargetNoteForAnalyzer() : null;
   const sample = analyzer.sample(target);
+
+  // Update breath RMS volume bar smoothly
+  const rmsPct = Math.min(100, Math.round((sample.rms || 0) * 650));
+  dom.hudRmsFill.style.width = `${rmsPct}%`;
 
   if (!sample.active || !sample.freq || !sample.note) {
     quizMicHoldFrames = 0;
+    if (!state.isBlowing && !state.isPlaying) recorder3D.setBlowing(false);
     return;
   }
 
-  // Update Actual Readout
-  dom.readoutActual.textContent = formatNoteLabel(sample.note, state.labelMode);
+  const noteLabel = formatNoteLabel(sample.note, state.labelMode);
+
+  // Compute accuracy status when free-blowing (against nearest note)
+  let status = sample.status;
+  if (!target) {
+    if (Math.abs(sample.cents) <= 22) status = 'ok';
+    else status = sample.cents > 0 ? 'sharp' : 'flat';
+  }
+
+  // Update Live Blown-Note HUD on 3D Viewport
+  dom.hudDetectedNote.textContent = noteLabel;
+  dom.hudDetectedHz.textContent = `${sample.freq.toFixed(1)} Hz`;
+  const hudBadgeMap = {
+    ok: `✓ 音準 (${sample.cents >= 0 ? '+' : ''}${sample.cents} 音分)`,
+    sharp: `↑ 偏高 (+${sample.cents} 音分)`,
+    flat: `↓ 偏低 (${sample.cents} 音分)`,
+    wrong: `× 偏離 (${sample.note.name})`,
+  };
+  dom.hudPitchBadge.textContent = hudBadgeMap[status] || '--';
+  dom.hudPitchBadge.className = `hud-badge ${status}`;
+
+  // Update Bottom Analyzer Actual Readout
+  dom.readoutActual.textContent = noteLabel;
   dom.readoutActual.classList.remove('muted');
   dom.readoutActualHz.textContent = `${sample.freq.toFixed(1)} Hz`;
 
@@ -720,12 +805,32 @@ function micAnalysisLoop() {
     flat: `↓ 偏低 (${sample.cents} 音分)`,
     wrong: `× 疑似錯音 (${sample.note.name})`,
   };
-  dom.meterPitchText.textContent = statusTextMap[sample.status] || '--';
-  dom.meterPitchText.className = `meter-status ${sample.status}`;
+  dom.meterPitchText.textContent = statusTextMap[status] || '--';
+  dom.meterPitchText.className = `meter-status ${status}`;
 
-  // Play-Along live recording
-  if (state.mode === 'play' && state.isPlaying && state.playNoteIndex >= 0) {
-    state.playNoteSamples.push({ cents: sample.cents, status: sample.status });
+  // Live 3D Fingering Sync when blowing real recorder (in Learn or Noteflight mode!)
+  if (state.micFollow3D && !isGuidedEvaluation) {
+    recorder3D.setBlowing(true);
+    if (sample.note.id !== state.lastMicFollowNoteId) {
+      state.lastMicFollowNoteId = sample.note.id;
+      const holes = getFingering(sample.note.id, state.system);
+      state.manualHoles = [...holes];
+      recorder3D.setFingering(holes, true);
+      updateThumbBadge(holes[0]);
+      if (state.mode === 'learn') {
+        state.selectedNoteId = sample.note.id;
+        renderNoteGrid();
+        renderLearnHero();
+        renderFingerButtons(dom.leftFingerBtns, dom.rightFingerBtns);
+      }
+      dom.readoutTarget.textContent = noteLabel;
+      dom.readoutTargetHz.textContent = `${sample.note.freq.toFixed(1)} Hz`;
+    }
+  }
+
+  // Play-Along live recording (Built-in interactive score)
+  if (state.mode === 'play' && state.playSource === 'builtin' && state.isPlaying && state.playNoteIndex >= 0) {
+    state.playNoteSamples.push({ cents: sample.cents, status });
 
     if (state.playNoteOnsetMs === null && (sample.isOnset || state.playNoteSamples.length === 1)) {
       state.playNoteOnsetMs = sample.timestampMs;
@@ -747,7 +852,7 @@ function micAnalysisLoop() {
   }
 
   // Quiz mode: blow the right note into the mic for ~10 frames to auto-pass!
-  if (state.mode === 'quiz' && !state.quizAnswered && sample.status === 'ok') {
+  if (state.mode === 'quiz' && !state.quizAnswered && status === 'ok') {
     quizMicHoldFrames += 1;
     if (quizMicHoldFrames >= 10) {
       markQuizCorrect('麥克風偵測到你吹得好準！');
@@ -756,6 +861,102 @@ function micAnalysisLoop() {
   } else {
     quizMicHoldFrames = 0;
   }
+}
+
+// ---- Noteflight Account & Library Handlers ----
+function setPlaySource(source) {
+  stopPlayback();
+  state.playSource = source;
+  const isNf = source === 'noteflight';
+
+  dom.btnSrcNoteflight.classList.toggle('active', isNf);
+  dom.btnSrcBuiltin.classList.toggle('active', !isNf);
+  dom.noteflightPanel.classList.toggle('hidden', !isNf);
+  dom.builtinPlayPanel.classList.toggle('hidden', isNf);
+
+  dom.scoreScrollContainer.classList.toggle('hidden', isNf);
+  dom.noteflightEmbedContainer.classList.toggle('hidden', !isNf);
+
+  if (isNf) {
+    renderNoteflightLibrary();
+    renderNoteflightImportButtons();
+    if (state.activeNfScoreId) {
+      const entry = state.nfScores.find((s) => s.scoreId === state.activeNfScoreId);
+      if (entry) openNoteflightScore(entry);
+    } else if (state.nfScores.length > 0) {
+      openNoteflightScore(state.nfScores[0]);
+    } else {
+      dom.scoreActiveTitle.textContent = 'Noteflight 戶口樂譜';
+      dom.scoreLiveTip.textContent = '請先喺右側登入 Noteflight 戶口並貼上你的樂譜網址／ID，或一鍵匯入小四教材！';
+      dom.scoreProgressBadge.textContent = 'Noteflight';
+      dom.noteflightEmbedContainer.innerHTML = '<div class="nf-embed-placeholder">尚未選擇 Noteflight 樂譜 — 請喺右側貼上你的 Noteflight 樂譜網址，或按下方一鍵匯入小四教材到你的戶口。</div>';
+    }
+  } else {
+    noteflightCtrl.unmount();
+    renderSongList();
+    loadSelectedSong();
+  }
+  recorder3D.resize();
+}
+
+function openNoteflightScore(entry) {
+  state.activeNfScoreId = entry.scoreId;
+  dom.scoreActiveTitle.textContent = `${entry.title}（Noteflight）`;
+  dom.scoreProgressBadge.textContent = 'Noteflight';
+  renderNoteflightLibrary();
+  noteflightCtrl.mount(entry.scoreId, entry.host || state.nfHost);
+}
+
+function renderNoteflightLibrary() {
+  dom.nfSavedList.innerHTML = '';
+  if (!state.nfScores.length) {
+    dom.nfSavedList.innerHTML = '<p class="nf-empty-hint">暫時未有已綁定嘅 Noteflight 樂譜。你可以先按下方「一鍵匯入小四教材到 Noteflight」存入自己戶口，再貼上該譜網址。</p>';
+    return;
+  }
+
+  state.nfScores.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = `song-card ${state.activeNfScoreId === item.scoreId ? 'active' : ''}`;
+    row.innerHTML = `
+      <div style="flex:1; min-width:0; cursor:pointer;">
+        <span class="song-card-title">${item.title}</span>
+        <span class="song-card-sub">${item.host} · ${item.scoreId.slice(0, 12)}…</span>
+      </div>
+      <button type="button" class="nf-del-btn" title="移除">移除</button>
+    `;
+
+    row.firstElementChild.addEventListener('click', () => openNoteflightScore(item));
+    row.querySelector('.nf-del-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.nfScores = state.nfScores.filter((s) => s.scoreId !== item.scoreId);
+      if (state.activeNfScoreId === item.scoreId) {
+        state.activeNfScoreId = null;
+        noteflightCtrl.unmount();
+      }
+      saveNoteflightLibrary({ host: state.nfHost, scores: state.nfScores });
+      renderNoteflightLibrary();
+    });
+
+    dom.nfSavedList.appendChild(row);
+  });
+}
+
+function renderNoteflightImportButtons() {
+  dom.nfImportList.innerHTML = '';
+  const baseUrl = new URL('./', window.location.href).href;
+  SONGS.forEach((song) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nf-import-btn';
+    btn.textContent = `↗ 匯入《${song.title}》`;
+    btn.addEventListener('click', () => {
+      const host = (dom.nfHostInput.value || 'www.noteflight.com').trim();
+      const xmlUrl = `${baseUrl}scores/${song.id}.musicxml`;
+      const launchUrl = buildNoteflightImportUrl(xmlUrl, host);
+      window.open(launchUrl, '_blank', 'noopener');
+    });
+    dom.nfImportList.appendChild(btn);
+  });
 }
 
 // ---- Mode Switching & Event Wiring ----
@@ -781,8 +982,7 @@ function setMode(mode) {
   } else if (mode === 'quiz') {
     nextQuizQuestion();
   } else if (mode === 'play') {
-    renderSongList();
-    loadSelectedSong();
+    setPlaySource(state.playSource);
   }
 }
 
@@ -792,7 +992,7 @@ function setSystem(sys) {
   dom.btnSysGerman.classList.toggle('active', sys === 'german');
   if (state.mode === 'learn') {
     selectNote(state.selectedNoteId, { playSound: false });
-  } else if (state.mode === 'play') {
+  } else if (state.mode === 'play' && state.playSource === 'builtin') {
     loadSelectedSong();
   }
 }
@@ -805,7 +1005,7 @@ function setLabelMode(mode) {
   renderNoteGrid();
   renderLearnHero();
   if (state.mode === 'quiz') renderQuizPrompt();
-  if (state.mode === 'play') loadSelectedSong();
+  if (state.mode === 'play' && state.playSource === 'builtin') loadSelectedSong();
   updateTargetReadout();
 }
 
@@ -839,6 +1039,12 @@ dom.btnLblSolfege.addEventListener('click', () => setLabelMode('solfege'));
 dom.btnLblBoth.addEventListener('click', () => setLabelMode('both'));
 
 dom.btnMicQuick.addEventListener('click', () => toggleMic());
+dom.btnMicFollow.addEventListener('click', () => {
+  state.micFollow3D = !state.micFollow3D;
+  dom.btnMicFollow.classList.toggle('active', state.micFollow3D);
+  dom.btnMicFollow.textContent = state.micFollow3D ? '吹音連動指法：開' : '吹音連動指法：關';
+});
+
 dom.btnResetView.addEventListener('click', () => recorder3D.resetView());
 dom.btnMute.addEventListener('click', () => {
   state.muted = !state.muted;
@@ -865,6 +1071,38 @@ dom.btnBlow.addEventListener('pointerdown', (e) => {
 });
 window.addEventListener('pointerup', stopBlowing);
 window.addEventListener('pointercancel', stopBlowing);
+
+// Noteflight controls
+dom.nfHostInput.value = state.nfHost;
+dom.btnSrcNoteflight.addEventListener('click', () => setPlaySource('noteflight'));
+dom.btnSrcBuiltin.addEventListener('click', () => setPlaySource('builtin'));
+
+dom.btnNfLogin.addEventListener('click', () => {
+  const host = (dom.nfHostInput.value || 'www.noteflight.com').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  state.nfHost = host;
+  saveNoteflightLibrary({ host: state.nfHost, scores: state.nfScores });
+  window.open(`https://${host}/login`, '_blank', 'noopener');
+});
+
+dom.btnNfAdd.addEventListener('click', () => {
+  const host = (dom.nfHostInput.value || 'www.noteflight.com').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const parsed = parseNoteflightInput(dom.nfUrlInput.value, host);
+  if (!parsed) {
+    alert('請貼上有效的 Noteflight 樂譜網址（例如 https://www.noteflight.com/scores/view/...）或 Score ID。');
+    return;
+  }
+  const title = dom.nfTitleInput.value.trim() || `Noteflight 樂譜 ${state.nfScores.length + 1}`;
+  state.nfHost = parsed.host;
+  const existingIdx = state.nfScores.findIndex((s) => s.scoreId === parsed.scoreId);
+  const entry = { title, scoreId: parsed.scoreId, host: parsed.host };
+  if (existingIdx >= 0) state.nfScores[existingIdx] = entry;
+  else state.nfScores.unshift(entry);
+
+  saveNoteflightLibrary({ host: state.nfHost, scores: state.nfScores });
+  dom.nfTitleInput.value = '';
+  dom.nfUrlInput.value = '';
+  openNoteflightScore(entry);
+});
 
 // Quiz buttons
 dom.quizScope.addEventListener('change', nextQuizQuestion);

@@ -24,10 +24,11 @@
           </div>
         </div>
         <div class="stage-actions">
-          <button id="btn-mic-quick" class="chip-btn" type="button" title="開啟或關閉麥克風即時收音">
+          <button id="btn-mic-quick" class="chip-btn mic-primary" type="button" title="開啟或關閉麥克風即時偵測吹音">
             <span class="mic-dot" id="mic-dot"></span>
-            <span id="mic-btn-label">開啟麥克風</span>
+            <span id="mic-btn-label">即時偵測吹音</span>
           </button>
+          <button id="btn-mic-follow" class="chip-btn active" type="button" title="吹奏牧人笛時自動同步顯示 3D 指法">吹音連動指法：開</button>
           <button id="btn-reset-view" class="chip-btn" type="button">歸位回正</button>
           <button id="btn-mute" class="chip-btn" type="button">聲音：開</button>
         </div>
@@ -36,6 +37,23 @@
       <!-- 3D Viewport Container -->
       <section class="viewport-wrap" aria-label="3D 第一視角牧人笛畫面">
         <canvas id="recorder-canvas"></canvas>
+
+        <!-- Real-Time Blown Note Detection HUD -->
+        <div id="live-blow-hud" class="live-blow-hud hidden" aria-live="polite">
+          <div class="hud-note-col">
+            <span class="hud-label">即時吹音偵測</span>
+            <strong id="hud-detected-note" class="hud-note">--</strong>
+          </div>
+          <div class="hud-detail-col">
+            <div class="hud-row">
+              <span id="hud-detected-hz" class="hud-hz">等待吹奏…</span>
+              <span id="hud-pitch-badge" class="hud-badge">收音中</span>
+            </div>
+            <div class="hud-rms-track" title="吹氣音量">
+              <div id="hud-rms-fill" class="hud-rms-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
 
         <!-- Classroom Count-in Banner ("點笛 → 吸氣") -->
         <div id="countin-overlay" class="countin-overlay hidden" aria-live="polite">
@@ -124,7 +142,7 @@
           </div>
         </div>
 
-        <!-- Scrolling Musical Score (visible in Play-Along mode) -->
+        <!-- Scrolling Musical Score / Noteflight Embed (visible in Play-Along mode) -->
         <div id="score-drawer" class="score-drawer hidden">
           <div class="score-meta-bar">
             <span id="score-active-title" class="score-title">Amazing Grace</span>
@@ -132,6 +150,7 @@
             <span id="score-progress-badge" class="score-progress">0 / 0 音</span>
           </div>
           <div id="score-scroll-container" class="score-scroll-container"></div>
+          <div id="noteflight-embed-container" class="noteflight-embed-container hidden"></div>
         </div>
       </section>
     </main>
@@ -256,75 +275,126 @@
         </div>
       </div>
 
-      <!-- TAB 3: PLAY ALONG + LIVE PITCH & RHYTHM ANALYZER -->
+      <!-- TAB 3: PLAY ALONG + NOTEFLIGHT + LIVE PITCH & RHYTHM ANALYZER -->
       <div id="panel-play" class="tab-panel">
-        <div class="section-block">
-          <div class="section-head">
-            <h2>小四教材曲目</h2>
-            <span class="section-hint">選曲即顯示五線譜</span>
-          </div>
-          <div id="song-list" class="song-list"></div>
+        <!-- Score Source Switcher -->
+        <div class="source-switcher" role="group" aria-label="樂譜來源">
+          <button id="btn-src-noteflight" class="src-btn active" type="button">Noteflight 戶口樂譜</button>
+          <button id="btn-src-builtin" class="src-btn" type="button">內置互動評分譜</button>
         </div>
 
-        <!-- Custom Score Drawer -->
-        <div id="custom-score-box" class="custom-score-box hidden">
-          <label for="custom-score-input">輸入音名與拍數（用 <code>~</code> 代表圓滑線）：</label>
-          <textarea id="custom-score-input" rows="2">D:1 G:2 B:0.5~ G:0.5 B:2 A:1 G:2 E:1 D:2</textarea>
-          <button id="btn-apply-custom" class="secondary-btn full" type="button">套用自訂樂譜</button>
+        <!-- NOTEFLIGHT ACCOUNT MODE -->
+        <div id="noteflight-panel" class="nf-panel">
+          <div class="nf-account-card">
+            <div class="nf-account-head">
+              <strong>連接你的 Noteflight 戶口</strong>
+              <button id="btn-nf-login" class="nf-login-btn" type="button">登入 Noteflight ↗</button>
+            </div>
+            <p class="nf-desc">
+              先按右上方喺瀏覽器登入你的 Noteflight（或學校 Noteflight Learn）戶口，再貼上你戶口入面嘅樂譜網址或 Score ID，所有譜都會直接用你的 Noteflight 載入並配合即時吹音偵測。
+            </p>
+            <div class="nf-field-row">
+              <label for="nf-host-input">網域</label>
+              <input id="nf-host-input" type="text" value="www.noteflight.com" placeholder="www.noteflight.com 或 school.sites.noteflight.com" />
+            </div>
+            <div class="nf-field-row">
+              <label for="nf-title-input">歌名</label>
+              <input id="nf-title-input" type="text" placeholder="例如：Amazing Grace / 父母恩" />
+            </div>
+            <div class="nf-field-row">
+              <label for="nf-url-input">網址/ID</label>
+              <input id="nf-url-input" type="text" placeholder="貼上 https://www.noteflight.com/scores/view/..." />
+            </div>
+            <button id="btn-nf-add" class="primary-btn full" type="button">加入並載入 Noteflight 樂譜</button>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2>我的 Noteflight 樂譜庫</h2>
+              <span class="section-hint">自動儲存於本機瀏覽器</span>
+            </div>
+            <div id="nf-saved-list" class="song-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2>一鍵匯入小四教材到 Noteflight</h2>
+              <span class="section-hint">透過官方 Launch API 存入你的戶口</span>
+            </div>
+            <div id="nf-import-list" class="nf-import-grid"></div>
+          </div>
         </div>
 
-        <p id="song-focus-tip" class="tip-banner"></p>
-
-        <div class="play-controls-card">
-          <div class="play-main-row">
-            <button id="btn-play-start" class="primary-btn flex-1" type="button">▶ 開始吹奏（含點笛數拍）</button>
-            <button id="btn-play-stop" class="secondary-btn" type="button" disabled>停止</button>
+        <!-- BUILT-IN INTERACTIVE SCORE MODE -->
+        <div id="builtin-play-panel" class="builtin-play-panel hidden">
+          <div class="section-block">
+            <div class="section-head">
+              <h2>小四教材曲目</h2>
+              <span class="section-hint">選曲即顯示五線譜</span>
+            </div>
+            <div id="song-list" class="song-list"></div>
           </div>
 
-          <div class="play-options-row">
-            <label class="toggle-check">
-              <input type="checkbox" id="chk-guide-synth" checked />
-              <span>示範笛聲</span>
-            </label>
-            <label class="toggle-check">
-              <input type="checkbox" id="chk-countin" checked />
-              <span>領袖點笛數拍</span>
-            </label>
-            <label class="toggle-check">
-              <input type="checkbox" id="chk-mic-grade" />
-              <span>麥克風評分</span>
-            </label>
+          <!-- Custom Score Drawer -->
+          <div id="custom-score-box" class="custom-score-box hidden">
+            <label for="custom-score-input">輸入音名與拍數（用 <code>~</code> 代表圓滑線）：</label>
+            <textarea id="custom-score-input" rows="2">D:1 G:2 B:0.5~ G:0.5 B:2 A:1 G:2 E:1 D:2</textarea>
+            <button id="btn-apply-custom" class="secondary-btn full" type="button">套用自訂樂譜</button>
           </div>
 
-          <div class="speed-row">
-            <span>速度倍率</span>
-            <div class="segmented" id="speed-selector">
-              <button class="seg-btn" data-speed="0.6" type="button">0.6x</button>
-              <button class="seg-btn" data-speed="0.8" type="button">0.8x</button>
-              <button class="seg-btn active" data-speed="1.0" type="button">1.0x</button>
-              <button class="seg-btn" data-speed="1.2" type="button">1.2x</button>
-            </div>
-          </div>
-        </div>
+          <p id="song-focus-tip" class="tip-banner"></p>
 
-        <!-- Post-Performance Summary -->
-        <div id="play-summary" class="summary-card hidden">
-          <h3>本次吹奏評賞報告</h3>
-          <div class="summary-stats">
-            <div>
-              <span>音準準確</span>
-              <strong id="sum-pitch">--%</strong>
+          <div class="play-controls-card">
+            <div class="play-main-row">
+              <button id="btn-play-start" class="primary-btn flex-1" type="button">▶ 開始吹奏（含點笛數拍）</button>
+              <button id="btn-play-stop" class="secondary-btn" type="button" disabled>停止</button>
             </div>
-            <div>
-              <span>入拍穩定</span>
-              <strong id="sum-rhythm">--%</strong>
+
+            <div class="play-options-row">
+              <label class="toggle-check">
+                <input type="checkbox" id="chk-guide-synth" checked />
+                <span>示範笛聲</span>
+              </label>
+              <label class="toggle-check">
+                <input type="checkbox" id="chk-countin" checked />
+                <span>領袖點笛數拍</span>
+              </label>
+              <label class="toggle-check">
+                <input type="checkbox" id="chk-mic-grade" />
+                <span>麥克風評分</span>
+              </label>
             </div>
-            <div>
-              <span>已評音符</span>
-              <strong id="sum-count">0</strong>
+
+            <div class="speed-row">
+              <span>速度倍率</span>
+              <div class="segmented" id="speed-selector">
+                <button class="seg-btn" data-speed="0.6" type="button">0.6x</button>
+                <button class="seg-btn" data-speed="0.8" type="button">0.8x</button>
+                <button class="seg-btn active" data-speed="1.0" type="button">1.0x</button>
+                <button class="seg-btn" data-speed="1.2" type="button">1.2x</button>
+              </div>
             </div>
           </div>
-          <p id="sum-comment" class="summary-comment"></p>
+
+          <!-- Post-Performance Summary -->
+          <div id="play-summary" class="summary-card hidden">
+            <h3>本次吹奏評賞報告</h3>
+            <div class="summary-stats">
+              <div>
+                <span>音準準確</span>
+                <strong id="sum-pitch">--%</strong>
+              </div>
+              <div>
+                <span>入拍穩定</span>
+                <strong id="sum-rhythm">--%</strong>
+              </div>
+              <div>
+                <span>已評音符</span>
+                <strong id="sum-count">0</strong>
+              </div>
+            </div>
+            <p id="sum-comment" class="summary-comment"></p>
+          </div>
         </div>
       </div>
     </aside>
