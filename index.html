@@ -3,33 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>小學牧童笛互動平台 (P3–P6) · 3D 第一視角指法 × 太鼓實時演奏評分</title>
-  <meta name="description" content="專為香港小學三至六年級音樂課設計的第一視角高音牧童笛互動平台：真實骨骼 3D 雙手指法動畫、太鼓達人式實時演奏遊戲、出版級 VexFlow 五線譜與麥克風音準入拍評分。" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23162a21'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23fde68a'>♪</text></svg>" />
+  <title>牧童笛之達人 (P3–P6) · 太鼓風格互動學習與演奏平台</title>
+  <meta name="description" content="專為香港小學三至六年級音樂課設計的太鼓風格高音牧童笛互動平台：3D 第一視角真實雙手指法、太鼓實時演奏遊戲、五線譜同步顯示與麥克風音準入拍評分。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='29' fill='%23e5392e' stroke='%23231815' stroke-width='4'/><circle cx='32' cy='32' r='21' fill='%23fff6d6' stroke='%23231815' stroke-width='2.5'/><circle cx='24' cy='29' r='3.2' fill='%23231815'/><circle cx='40' cy='29' r='3.2' fill='%23231815'/><path d='M25 38 Q32 45 39 38' fill='none' stroke='%23e5392e' stroke-width='3.5' stroke-linecap='round'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 <body>
   <!-- =========================================================
-       LIVELY PRIMARY-SCHOOL LANDING PORTAL (Step 1: Grade -> Step 2: 3 Modes)
+       TAIKO NO TATSUJIN FESTIVAL LANDING PORTAL
+       Step 1: Grade Select -> Step 2: 3 Arcade Mode Select
        ========================================================= -->
   <div id="portal-screen" class="portal-screen">
+    <!-- Sunburst Festival Background + Hanging Chochin Lanterns -->
+    <div class="taiko-sunburst" aria-hidden="true"></div>
+    <div class="taiko-lantern-bar" aria-hidden="true">
+      <div class="lantern l-red"><span>牧</span></div>
+      <div class="lantern l-white"><span>童</span></div>
+      <div class="lantern l-red"><span>笛</span></div>
+      <div class="lantern l-gold"><span>達</span></div>
+      <div class="lantern l-red"><span>人</span></div>
+      <div class="lantern l-white"><span>祭</span></div>
+      <div class="lantern l-red"><span>典</span></div>
+    </div>
+
     <div class="portal-bg-notes" aria-hidden="true">
       <span class="float-note n1">♪</span>
       <span class="float-note n2">♫</span>
       <span class="float-note n3">♩</span>
       <span class="float-note n4">♬</span>
-      <span class="float-note n5">♪</span>
+      <span class="float-note n5">★</span>
     </div>
 
     <header class="portal-topbar">
       <div class="portal-logo">
-        <span class="portal-logo-icon">🎵</span>
+        <div class="taiko-don-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="46" height="46">
+            <circle cx="32" cy="32" r="29" fill="#e5392e" stroke="#231815" stroke-width="4"/>
+            <circle cx="32" cy="32" r="21" fill="#fff6d6" stroke="#231815" stroke-width="2.5"/>
+            <circle cx="24" cy="29" r="3.2" fill="#231815"/>
+            <circle cx="40" cy="29" r="3.2" fill="#231815"/>
+            <circle cx="18.5" cy="35" r="3.2" fill="#ff9e9e"/>
+            <circle cx="45.5" cy="35" r="3.2" fill="#ff9e9e"/>
+            <path d="M25 37 Q32 45 39 37" fill="none" stroke="#e5392e" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+        </div>
         <div>
-          <strong>小學牧童笛音樂樂園</strong>
-          <span>P3 – P6 第一視角 3D 指法 × 太鼓實時演奏平台</span>
+          <strong>牧童笛之達人 · 小學音樂祭</strong>
+          <span>P3 – P6 3D 第一視角指法 × 太鼓實時演奏平台</span>
         </div>
       </div>
       <div class="portal-top-actions">
@@ -39,108 +62,121 @@
       </div>
     </header>
 
-    <!-- STEP 1: PICK YOUR GRADE -->
+    <!-- STEP 1: PICK YOUR GRADE (Taiko Difficulty-Style Cards) -->
     <section id="portal-step-grade" class="portal-stage">
       <div class="portal-hero-copy">
-        <span class="portal-kicker">✨ 歡迎各位小音樂家！無須登入亦可直接練習吹奏</span>
-        <h2>請先選擇你的年級</h2>
+        <div class="taiko-title-plaque">
+          <span class="portal-kicker">太鼓祭典模式 · 免登入亦可即時練習</span>
+          <h2>請選擇你的年級！</h2>
+        </div>
         <p>選擇年級後，即可進入「學指法」、「考考我」或「跟著吹（五線譜＋太鼓遊戲）」！</p>
       </div>
 
       <div class="grade-cards-grid">
         <button class="grade-adv-card p3-card" data-portal-grade="p3" type="button">
-          <div class="adv-mascot" data-mascot="bunny"></div>
-          <span class="adv-badge">入門樂園</span>
+          <div class="taiko-drum-medallion">
+            <div class="adv-mascot" data-mascot="bunny"></div>
+          </div>
+          <span class="adv-badge">初級 · 梅</span>
           <h3>小三 P3</h3>
-          <p>左手 B · A · G 基礎與輕柔運舌</p>
-          <span class="adv-cta">進入小三 →</span>
+          <p>左手 B · A · G 基礎指法與輕柔運舌</p>
+          <span class="adv-cta">進入小三 ▶</span>
         </button>
 
         <button class="grade-adv-card p4-card featured" data-portal-grade="p4" type="button">
           <span class="featured-ribbon">★ 現正重點實測</span>
-          <div class="adv-mascot" data-mascot="bear"></div>
-          <span class="adv-badge">樂樂熊樂團</span>
+          <div class="taiko-drum-medallion">
+            <div class="adv-mascot" data-mascot="bear"></div>
+          </div>
+          <span class="adv-badge">中級 · 竹</span>
           <h3>小四 P4</h3>
           <p>低音 D · E、高音 E' 半孔、《Amazing Grace》、《父母恩》</p>
-          <span class="adv-cta">進入小四 →</span>
+          <span class="adv-cta">進入小四 ▶</span>
         </button>
 
         <button class="grade-adv-card p5-card" data-portal-grade="p5" type="button">
-          <div class="adv-mascot" data-mascot="cat"></div>
-          <span class="adv-badge">音音貓舞台</span>
+          <div class="taiko-drum-medallion">
+            <div class="adv-mascot" data-mascot="cat"></div>
+          </div>
+          <span class="adv-badge">上級 · 松</span>
           <h3>小五 P5</h3>
           <p>變化音 F♯ · B♭ 與高音延伸曲目</p>
-          <span class="adv-cta">進入小五 →</span>
+          <span class="adv-cta">進入小五 ▶</span>
         </button>
 
         <button class="grade-adv-card p6-card" data-portal-grade="p6" type="button">
-          <div class="adv-mascot" data-mascot="fox"></div>
-          <span class="adv-badge">奏奏狐交響團</span>
+          <div class="taiko-drum-medallion">
+            <div class="adv-mascot" data-mascot="fox"></div>
+          </div>
+          <span class="adv-badge">達人 · 鬼</span>
           <h3>小六 P6</h3>
           <p>全音域合奏與進階挑戰曲目</p>
-          <span class="adv-cta">進入小六 →</span>
+          <span class="adv-cta">進入小六 ▶</span>
         </button>
       </div>
     </section>
 
-    <!-- STEP 2: PICK ONE OF THE 3 SECTIONS -->
+    <!-- STEP 2: PICK ONE OF THE 3 SECTIONS (Taiko Arcade Mode Select) -->
     <section id="portal-step-mode" class="portal-stage hidden">
       <div class="hub-top-row">
-        <button id="btn-hub-back" class="portal-back-btn" type="button">← 返回選擇年級</button>
+        <button id="btn-hub-back" class="portal-back-btn" type="button">◀ 返回選擇年級</button>
         <div class="hub-greeting">
           <span id="hub-mascot" class="hub-mascot"></span>
           <div>
-            <h2 id="hub-grade-title">小四 P4 牧童笛互動室</h2>
-            <p id="hub-grade-sub">請選擇你想練習的學習部分，隨時開始！</p>
+            <h2 id="hub-grade-title">小四 P4 牧童笛道場</h2>
+            <p id="hub-grade-sub">請選擇你想挑戰的學習模式！</p>
           </div>
         </div>
       </div>
 
       <div class="mode-cards-grid">
         <button class="mode-adv-card m-learn" data-portal-mode="learn" type="button">
+          <span class="mode-ribbon">指法道場</span>
           <span class="mode-emoji">🖐</span>
           <h3>學指法</h3>
           <p>3D 第一視角真實雙手逐一示範指法，附設背面 0 號拇指半孔視角，一按即發聲！</p>
-          <span class="mode-go">開始學指法 →</span>
+          <span class="mode-go">開始學指法 ▶</span>
         </button>
 
         <button class="mode-adv-card m-quiz" data-portal-mode="quiz" type="button">
+          <span class="mode-ribbon">限時挑戰</span>
           <span class="mode-emoji">🎯</span>
           <h3>考考我</h3>
           <p>趣味隨機音符大挑戰！可使用鍵盤或點擊按指，亦可直接吹奏牧童笛由麥克風判定！</p>
-          <span class="mode-go">挑戰考考我 →</span>
+          <span class="mode-go">挑戰考考我 ▶</span>
         </button>
 
         <button class="mode-adv-card m-play" data-portal-mode="play" type="button">
+          <span class="mode-ribbon">演奏遊戲</span>
           <span class="mode-emoji">🥁</span>
           <h3>跟著吹</h3>
           <p>五線譜與太鼓實時遊戲同步顯示！自由選擇「示範吹奏」或「自己吹奏評分」累積經驗值升級！</p>
-          <span class="mode-go">開始跟著吹 →</span>
+          <span class="mode-go">開始跟著吹 ▶</span>
         </button>
       </div>
     </section>
   </div>
 
   <!-- =========================================================
-       MAIN INTERACTIVE RECORDER STUDIO
+       MAIN TAIKO ARCADE RECORDER STUDIO
        ========================================================= -->
   <div id="studio-shell" class="app-shell hidden">
-    <!-- Left Stage: 3D First-Person Viewport + PiP + Simultaneous Staff & Taiko Lane -->
+    <!-- Left Stage: Taiko Festival Header + 3D Stage + Simultaneous Staff & Taiko Highway -->
     <main class="stage-pane">
       <header class="stage-topbar">
         <div class="brand">
           <button id="btn-go-home" class="home-icon-btn" type="button" title="返回年級／主頁">🏠</button>
           <span class="mascot-avatar-sm" id="brand-mascot" aria-hidden="true"></span>
           <div>
-            <h1>小學牧童笛互動平台</h1>
+            <h1>牧童笛之達人</h1>
             <p class="brand-sub" id="grade-subtitle">小四 P4 · 低音 D · E、高音 E' 半孔與圓滑線</p>
           </div>
         </div>
         <div class="grade-bar" role="group" aria-label="選擇年級">
-          <button class="grade-pill" data-grade="p3" type="button">小三</button>
-          <button class="grade-pill active" data-grade="p4" type="button">小四</button>
-          <button class="grade-pill" data-grade="p5" type="button">小五</button>
-          <button class="grade-pill" data-grade="p6" type="button">小六</button>
+          <button class="grade-pill g-p3" data-grade="p3" type="button">小三</button>
+          <button class="grade-pill g-p4 active" data-grade="p4" type="button">小四</button>
+          <button class="grade-pill g-p5" data-grade="p5" type="button">小五</button>
+          <button class="grade-pill g-p6" data-grade="p6" type="button">小六</button>
         </div>
         <div class="stage-actions">
           <button id="btn-teacher-dash" class="chip-btn teacher-dash-chip hidden" type="button" title="老師數據分析後台">📊 老師後台</button>
@@ -158,14 +194,14 @@
         </div>
       </header>
 
-      <!-- 3D Viewport Container -->
+      <!-- 3D Viewport Container (Festival Stage) -->
       <section class="viewport-wrap" aria-label="3D 第一視角牧童笛畫面">
         <canvas id="recorder-canvas"></canvas>
 
-        <!-- Real-Time Blown Note Detection HUD -->
+        <!-- Real-Time Blown Note Detection HUD (Taiko Arcade Badge) -->
         <div id="live-blow-hud" class="live-blow-hud hidden" aria-live="polite">
           <div class="hud-note-col">
-            <span class="hud-label">即時吹音偵測</span>
+            <span class="hud-label">即時吹音</span>
             <strong id="hud-detected-note" class="hud-note">--</strong>
           </div>
           <div class="hud-detail-col">
@@ -187,7 +223,7 @@
 
         <!-- Subtle interaction hint -->
         <div class="viewport-hint">
-          <span>拖曳可微調角度 · 點擊音孔可切換按指</span>
+          <span class="hint-pill">拖曳可微調角度 · 點擊音孔可切換按指</span>
           <span class="hand-legend">
             <i class="swatch left"></i>左手 (0–3)
             <i class="swatch right"></i>右手 (4–7)
@@ -208,27 +244,27 @@
           </div>
         </aside>
 
-        <!-- Bottom-Right Blow Button -->
+        <!-- Bottom-Right Blow Button (Big Taiko Drum Pad!) -->
         <div class="blow-dock">
           <button id="btn-blow" class="blow-btn" type="button">
-            <span class="blow-main">吹氣</span>
-            <span class="blow-sub">按住不放 / Space</span>
+            <span class="blow-main">吹氣！</span>
+            <span class="blow-sub">按住 / Space</span>
           </button>
         </div>
       </section>
 
-      <!-- Bottom Live Analyzer & Scrolling Score Panel -->
+      <!-- Bottom Live Analyzer & Dual Staff + Taiko Highway -->
       <section id="analyzer-panel" class="analyzer-panel">
         <div class="analyzer-top">
           <div class="target-vs-actual">
-            <div class="readout-box">
+            <div class="readout-box target-box">
               <span class="readout-label">目標音</span>
               <strong id="readout-target" class="readout-val">G</strong>
               <span id="readout-target-hz" class="readout-hz">784.0 Hz</span>
             </div>
-            <span class="vs-sep">vs</span>
-            <div class="readout-box">
-              <span class="readout-label">實奏音（麥克風）</span>
+            <span class="vs-sep">VS</span>
+            <div class="readout-box actual-box">
+              <span class="readout-label">實奏音</span>
               <strong id="readout-actual" class="readout-val muted">--</strong>
               <span id="readout-actual-hz" class="readout-hz">未收音</span>
             </div>
@@ -237,7 +273,7 @@
           <div class="meters-group">
             <div class="meter-item">
               <div class="meter-head">
-                <span>音準</span>
+                <span>音準計</span>
                 <strong id="meter-pitch-text" class="meter-status">--</strong>
               </div>
               <div class="meter-track">
@@ -248,7 +284,7 @@
 
             <div class="meter-item">
               <div class="meter-head">
-                <span>入拍</span>
+                <span>入拍計</span>
                 <strong id="meter-rhythm-text" class="meter-status">--</strong>
               </div>
               <div class="meter-track">
@@ -259,17 +295,17 @@
           </div>
 
           <div class="eval-legend" aria-label="評分圖例">
-            <span class="lg ok">✓ 準</span>
+            <span class="lg ok">良 準</span>
             <span class="lg sharp">↑ 偏高</span>
             <span class="lg flat">↓ 偏低</span>
-            <span class="lg wrong">× 錯音</span>
+            <span class="lg wrong">不可</span>
           </div>
         </div>
 
-        <!-- Dual Simultaneous Display: Top = VexFlow Engraved Staff, Bottom = Taiko Rhythm Lane -->
+        <!-- Dual Simultaneous Display: Top = VexFlow Engraved Staff, Bottom = Taiko Rhythm Highway -->
         <div id="score-drawer" class="score-drawer hidden">
           <div class="score-meta-bar">
-            <span class="dual-mode-badge">🎼 五線譜 ＋ 🥁 太鼓實時同步</span>
+            <span class="dual-mode-badge">🎼 五線譜 ＋ 🥁 太鼓演奏</span>
             <span id="score-active-title" class="score-title">Amazing Grace</span>
             <span id="score-live-tip" class="score-live-tip">留意領袖點笛數拍，準備吸氣後吹奏</span>
             <span id="score-progress-badge" class="score-progress">0 / 0 音</span>
@@ -282,13 +318,13 @@
       </section>
     </main>
 
-    <!-- Right Control Sidebar -->
+    <!-- Right Control Sidebar (Taiko Festival Cabinet Panel) -->
     <aside class="control-pane" aria-label="牧童笛控制面板">
-      <!-- Mode Tabs -->
+      <!-- Mode Tabs (Taiko Arcade Mode Switches) -->
       <nav class="mode-tabs" role="tablist">
-        <button class="mode-tab active" data-mode="learn" role="tab" aria-selected="true" id="tab-learn">學指法</button>
-        <button class="mode-tab" data-mode="quiz" role="tab" aria-selected="false" id="tab-quiz">考考我</button>
-        <button class="mode-tab" data-mode="play" role="tab" aria-selected="false" id="tab-play">跟著吹</button>
+        <button class="mode-tab tab-learn active" data-mode="learn" role="tab" aria-selected="true" id="tab-learn">🖐 學指法</button>
+        <button class="mode-tab tab-quiz" data-mode="quiz" role="tab" aria-selected="false" id="tab-quiz">🎯 考考我</button>
+        <button class="mode-tab tab-play" data-mode="play" role="tab" aria-selected="false" id="tab-play">🥁 跟著吹</button>
       </nav>
 
       <!-- Global Fingering Standard & Label Mode -->
@@ -298,8 +334,8 @@
           <button id="btn-sys-german" class="seg-btn" type="button">德式 G</button>
         </div>
         <div class="segmented" role="group" aria-label="音名顯示">
-          <button id="btn-lbl-pitch" class="seg-btn active" type="button">音名 CDE</button>
-          <button id="btn-lbl-solfege" class="seg-btn" type="button">唱名 DoReMi</button>
+          <button id="btn-lbl-pitch" class="seg-btn active" type="button">音名</button>
+          <button id="btn-lbl-solfege" class="seg-btn" type="button">唱名</button>
           <button id="btn-lbl-both" class="seg-btn" type="button">雙顯</button>
         </div>
       </div>
@@ -331,7 +367,7 @@
         <div class="section-block">
           <div class="section-head">
             <h2>手動按指測試</h2>
-            <span class="section-hint">點 0 號孔可切「放開 / 按實 / 半孔」</span>
+            <span class="section-hint">點擊 0 號孔可切換「放開 / 按實 / 半孔」</span>
           </div>
           <div class="hands-grid">
             <div class="hand-col">
@@ -367,7 +403,7 @@
         </div>
 
         <div class="quiz-prompt-card">
-          <p class="quiz-eyebrow">請按出以下音符的指法（或直接對住麥克風吹奏）</p>
+          <p class="quiz-eyebrow">請按出以下音符的指法（或直接對著麥克風吹奏）</p>
           <div class="quiz-target-row">
             <div id="quiz-mini-staff" class="mini-staff-box"></div>
             <div class="quiz-target-text">
@@ -375,7 +411,7 @@
               <span id="quiz-target-sub" class="note-sub-name">低音 E · Mi</span>
             </div>
           </div>
-          <div id="quiz-feedback" class="quiz-feedback">試下按鍵盤 V F D S / J K L ; 或點擊 3D 音孔！</div>
+          <div id="quiz-feedback" class="quiz-feedback">請嘗試按鍵盤 V F D S / J K L ; 或點擊 3D 音孔！</div>
         </div>
 
         <div class="quiz-actions">
@@ -402,12 +438,12 @@
         </div>
       </div>
 
-      <!-- TAB 3: PLAY ALONG + LIVE PITCH & RHYTHM ANALYZER (Student-friendly, zero login) -->
+      <!-- TAB 3: PLAY ALONG (TAIKO SONG SELECT + DUAL DISPLAY) -->
       <div id="panel-play" class="tab-panel">
         <div class="section-block">
           <div class="section-head">
-            <h2>小四教材曲目</h2>
-            <span class="section-hint">點選歌曲即可開始吹奏</span>
+            <h2>🥁 樂曲選擇</h2>
+            <span class="section-hint">點選曲目橫幅即可演奏</span>
           </div>
           <div id="song-list" class="song-list"></div>
         </div>
@@ -441,7 +477,7 @@
           </div>
 
           <div class="speed-row">
-            <span>速度倍率</span>
+            <span>演奏速度</span>
             <div class="segmented" id="speed-selector">
               <button class="seg-btn" data-speed="0.6" type="button">0.6x</button>
               <button class="seg-btn" data-speed="0.8" type="button">0.8x</button>
@@ -451,10 +487,10 @@
           </div>
         </div>
 
-        <!-- Post-Performance Summary with Taiko Rank & Combo -->
+        <!-- Post-Performance Result Plaque (演奏結果發表) -->
         <div id="play-summary" class="summary-card hidden">
           <div class="summary-head">
-            <h3>本次吹奏評賞報告</h3>
+            <h3>🥁 演奏結果發表！</h3>
             <span id="sum-rank" class="rank-badge">S</span>
           </div>
           <div class="summary-stats">
@@ -478,17 +514,15 @@
     </aside>
   </div>
 
-  <!-- School Roster Login & Student History Modal (NO student self-registration!) -->
+  <!-- School Roster Login & Student History Modal -->
   <div id="student-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="modal-title">🎵 學校戶口登入與吹笛紀錄</h2>
+        <h2 id="modal-title">🥁 學校戶口登入與吹笛紀錄</h2>
         <button id="btn-modal-close" class="modal-close" type="button" aria-label="關閉">✕</button>
       </div>
 
-      <!-- Logged-out View: Student Roster Login (discreet Teacher entry link at bottom) -->
       <div id="modal-login-view" class="modal-body">
-        <!-- Student Roster Login (No self-register!) -->
         <div id="login-student-pane" class="role-pane">
           <p class="modal-note">✨ <strong>學生戶口由老師統一派發</strong>（無須自行註冊）。同學可選擇所屬班別戶口登入記錄成績，或點選「免登入直接吹奏」：</p>
 
@@ -513,11 +547,10 @@
           </div>
 
           <div style="text-align:right; margin-top:4px;">
-            <button id="btn-role-teacher" type="button" style="background:none; border:none; color:#94a3b8; font-size:11.5px; cursor:pointer; text-decoration:underline;">教師專用入口</button>
+            <button id="btn-role-teacher" type="button" class="discreet-teacher-link">教師專用入口</button>
           </div>
         </div>
 
-        <!-- Teacher Login (only shown when teacher clicks discreet link) -->
         <div id="login-teacher-pane" class="role-pane hidden">
           <p class="modal-note">教師登入後可查閱全校學生吹奏進度、分數，並自動分析學生較困難的音符及較弱曲目。（預設密碼：<code>1234</code>）</p>
           <div class="modal-field">
@@ -531,7 +564,6 @@
         </div>
       </div>
 
-      <!-- Logged-in Student View: Level Progress & Practice History Log -->
       <div id="modal-history-view" class="modal-body hidden">
         <div class="profile-banner">
           <div id="hist-mascot" class="mascot-avatar-lg"></div>
@@ -551,11 +583,11 @@
     </div>
   </div>
 
-  <!-- Full-Grade Leaderboard Modal (Real Recorded Data Only — Zero Fake Data!) -->
+  <!-- Full-Grade Leaderboard Modal (Real Data Only) -->
   <div id="leaderboard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lb-title">
     <div class="modal-card lb-card">
       <div class="modal-head">
-        <h2 id="lb-title">🏆 全級牧童笛排行榜（真實紀錄）</h2>
+        <h2 id="lb-title">🏆 全級牧童笛達人榜（真實紀錄）</h2>
         <button id="btn-lb-close" class="modal-close" type="button" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body">
@@ -571,7 +603,7 @@
     </div>
   </div>
 
-  <!-- Teacher Analytics Dashboard Modal (老師數據分析後台) -->
+  <!-- Teacher Analytics Dashboard Modal -->
   <div id="teacher-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="teacher-dash-title">
     <div class="modal-card teacher-dash-card">
       <div class="modal-head">
@@ -588,7 +620,7 @@
             <button class="lb-tab" data-td-grade="p6" type="button">小六</button>
           </div>
           <button id="btn-export-csv" class="secondary-btn dark-outline" type="button">⬇ 匯出 CSV</button>
-          <button id="btn-teacher-logout" class="nf-del-btn" style="color:#e11d48; border-color:#fda4af;" type="button">登出老師</button>
+          <button id="btn-teacher-logout" class="nf-del-btn" type="button">登出老師</button>
         </div>
 
         <div class="td-kpi-row" id="td-kpi-row"></div>

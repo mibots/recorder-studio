@@ -1328,8 +1328,14 @@ function setMode(mode) {
     el.classList.toggle('active', k === mode);
   });
 
+  const stagePane = document.querySelector('.stage-pane');
+  if (stagePane) {
+    stagePane.classList.toggle('play-mode-layout', mode === 'play');
+  }
+
   dom.scoreDrawer.classList.toggle('hidden', mode !== 'play');
   recorder3D.resize();
+  requestAnimationFrame(() => recorder3D.resize());
 
   if (mode === 'learn') {
     selectNote(state.selectedNoteId, { playSound: false });

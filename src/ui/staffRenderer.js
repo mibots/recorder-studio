@@ -50,18 +50,18 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(W, H);
   const ctx = renderer.getContext();
-  ctx.setFillStyle('#f8fafc');
-  ctx.setStrokeStyle('rgba(255,255,255,0.45)');
+  ctx.setFillStyle('#231815');
+  ctx.setStrokeStyle('#4a2511');
 
   const stave = new Stave(8, 12, W - 16);
-  stave.setStyle({ strokeStyle: 'rgba(255,255,255,0.38)', fillStyle: '#fef3c7' });
+  stave.setStyle({ strokeStyle: '#5c3a21', fillStyle: '#231815' });
   stave.addClef('treble');
   stave.setContext(ctx).draw();
 
   if (note) {
     const key = VEX_KEY_MAP[note.id] || 'g/4';
     const sn = new StaveNote({ keys: [key], duration: 'h', autoStem: true });
-    sn.setStyle({ fillStyle: '#fbbf24', strokeStyle: '#fbbf24' });
+    sn.setStyle({ fillStyle: '#e5392e', strokeStyle: '#e5392e' });
     if (note.accidental) {
       sn.addModifier(new Accidental(note.accidental));
     }
@@ -164,7 +164,7 @@ export function renderScrollingScore(container, song, layout, {
 } = {}) {
   container.innerHTML = '';
   const W = layout.totalWidth;
-  const H = 192;
+  const H = 186;
 
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(W, H);
@@ -181,7 +181,7 @@ export function renderScrollingScore(container, song, layout, {
     const isFirst = mIdx === 0;
     const isLast = mIdx === layout.measures.length - 1;
 
-    const stave = new Stave(m.x, 38, m.width);
+    const stave = new Stave(m.x, 34, m.width);
     if (isFirst) {
       stave.addClef('treble');
       if (song.keySignature === 'G') stave.addKeySignature('G');
@@ -329,19 +329,27 @@ export function renderScrollingScore(container, song, layout, {
   // Update exact note X positions in layout.items & draw subtle active highlight column
   const svg = container.querySelector('svg');
   if (svg) {
+    const targetH = 148;
+    const scale = targetH / H;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.style.height = `${targetH}px`;
+    svg.style.width = `${Math.round(W * scale)}px`;
+    svg.style.display = 'block';
     svg.classList.add('scrolling-score-svg');
     allRenderedEntries.forEach(({ origIdx, vfNote, ev }) => {
       try {
         const absX = vfNote.getAbsoluteX();
         if (ev.tiePart !== 'end' && layout.items[origIdx]) {
-          layout.items[origIdx].x = absX;
+          layout.items[origIdx].x = absX * scale;
         }
         if (origIdx === activeIndex) {
           const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
           rect.setAttribute('x', String(absX - 14));
-          rect.setAttribute('y', '16');
+          rect.setAttribute('y', '12');
           rect.setAttribute('width', '34');
-          rect.setAttribute('height', String(H - 28));
+          rect.setAttribute('height', String(H - 22));
           rect.setAttribute('rx', '8');
           rect.setAttribute('fill', 'rgba(16, 185, 129, 0.16)');
           rect.setAttribute('stroke', 'rgba(16, 185, 129, 0.65)');

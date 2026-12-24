@@ -69,9 +69,9 @@ export class Recorder3DScene {
   _initScene() {
     this.scene = new THREE.Scene();
 
-    // Warm studio seamless backdrop with gentle depth fog
-    this.scene.background = new THREE.Color(0xf6f1e7);
-    this.scene.fog = new THREE.Fog(0xf6f1e7, 11, 24);
+    // Warm Taiko festival cream backdrop with gentle depth fog
+    this.scene.background = new THREE.Color(0xfff7df);
+    this.scene.fog = new THREE.Fog(0xfff7df, 11, 24);
 
     // Main First-Person Camera
     const rect = this.mainCanvas.getBoundingClientRect();
@@ -150,66 +150,110 @@ export class Recorder3DScene {
   }
 
   _buildRecorder() {
-    // Classic cream & dark-brown Yamaha-style school soprano recorder
+    // Classic warm pearl-ivory Yamaha YRS-23 style school soprano recorder
     this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xf7ebd6, // Warm ivory cream
-      roughness: 0.32,
+      color: 0xfaf0dc, // Authentic warm ivory ABS/maple
+      roughness: 0.26,
       metalness: 0.04,
       transparent: false,
       opacity: 1.0,
     });
 
+    this.creamTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8eb, // Subtle lighter ivory decorative rings
+      roughness: 0.22,
+      metalness: 0.05,
+    });
+
     this.woodAccentMat = new THREE.MeshStandardMaterial({
-      color: 0x5c3a21, // Warm rosewood brown rings & beak
-      roughness: 0.36,
+      color: 0x6b4423, // Delicate walnut/rosewood accent grooves
+      roughness: 0.35,
       metalness: 0.06,
     });
 
     this.darkInsideMat = new THREE.MeshStandardMaterial({
-      color: 0x1e140e,
-      roughness: 0.9,
+      color: 0x1a110b,
+      roughness: 0.92,
     });
 
-    // Main barrel (oriented along Z by rotating cylinder on X)
-    const barrelGeo = new THREE.CylinderGeometry(0.28, 0.34, 7.6, 36);
-    barrelGeo.rotateX(Math.PI / 2);
-    this.barrelMesh = new THREE.Mesh(barrelGeo, this.bodyMat);
-    this.barrelMesh.position.z = 0.1;
+    // Authentic Soprano Recorder turned profile (LatheGeometry rotated +90 deg on X so lathe Y -> +Z)
+    // -Z (-4.28) = Flared Baroque Footjoint Bell (away from player)
+    // +Z (+4.65) = Tapered Mouthpiece Beak (closest to player)
+    const profile = [
+      // Hollow inner bore at footjoint bell (-Z end)
+      new THREE.Vector2(0.001, -3.75),
+      new THREE.Vector2(0.175, -3.75),
+      new THREE.Vector2(0.205, -4.24),
+      // Rounded bell rim flaring cleanly outward
+      new THREE.Vector2(0.365, -4.28),
+      new THREE.Vector2(0.415, -4.22),
+      new THREE.Vector2(0.405, -4.12),
+      new THREE.Vector2(0.355, -3.92),
+      new THREE.Vector2(0.312, -3.72),
+      // Footjoint decorative bead & collar
+      new THREE.Vector2(0.302, -3.60),
+      new THREE.Vector2(0.332, -3.52),
+      new THREE.Vector2(0.332, -3.45),
+      new THREE.Vector2(0.292, -3.38),
+      // Footjoint hole 7 zone (z = -3.02)
+      new THREE.Vector2(0.286, -3.10),
+      // Middle-to-foot joint subtle turned collar (z = -2.62)
+      new THREE.Vector2(0.290, -2.72),
+      new THREE.Vector2(0.318, -2.64),
+      new THREE.Vector2(0.318, -2.58),
+      new THREE.Vector2(0.292, -2.50),
+      // Main middle body conical taper matching tone-hole surface (z = -2.3 to +1.7)
+      new THREE.Vector2(0.295, -2.26),
+      new THREE.Vector2(0.310, 0.00),
+      new THREE.Vector2(0.324, 1.70),
+      new THREE.Vector2(0.330, 2.24),
+      // Headjoint-to-middle turned collar (z = +2.42)
+      new THREE.Vector2(0.362, 2.34),
+      new THREE.Vector2(0.368, 2.42),
+      new THREE.Vector2(0.360, 2.52),
+      new THREE.Vector2(0.342, 2.60),
+      // Headjoint barrel around labium window
+      new THREE.Vector2(0.340, 3.55),
+      // Graceful mouthpiece beak taper toward player
+      new THREE.Vector2(0.320, 3.92),
+      new THREE.Vector2(0.275, 4.28),
+      new THREE.Vector2(0.215, 4.55),
+      new THREE.Vector2(0.155, 4.66),
+      new THREE.Vector2(0.001, 4.68),
+    ];
+
+    const latheGeo = new THREE.LatheGeometry(profile, 48);
+    latheGeo.rotateX(Math.PI / 2);
+    this.barrelMesh = new THREE.Mesh(latheGeo, this.bodyMat);
     this.barrelMesh.castShadow = true;
     this.barrelMesh.receiveShadow = true;
     this.recorderGroup.add(this.barrelMesh);
 
-    // Headjoint mouthpiece beak (+Z end, closest to player)
-    const headGeo = new THREE.CylinderGeometry(0.34, 0.29, 1.4, 32);
-    headGeo.rotateX(Math.PI / 2);
-    const headMesh = new THREE.Mesh(headGeo, this.woodAccentMat);
-    headMesh.position.z = 4.25;
-    headMesh.castShadow = true;
-    this.recorderGroup.add(headMesh);
-
-    // Labium (fipple window) on top of headjoint
-    const windowGeo = new THREE.BoxGeometry(0.22, 0.14, 0.38);
-    const windowMesh = new THREE.Mesh(windowGeo, this.darkInsideMat);
-    windowMesh.position.set(0, 0.28, 3.15);
-    this.recorderGroup.add(windowMesh);
-
-    // Decorative joint rings (head/middle/foot joints)
-    const ringZ = [2.45, -2.65, -3.58];
-    ringZ.forEach((z, idx) => {
-      const r = idx === 2 ? 0.34 : 0.35;
-      const ringGeo = new THREE.TorusGeometry(r, 0.055, 16, 36);
-      const ring = new THREE.Mesh(ringGeo, idx === 2 ? this.bodyMat : this.woodAccentMat);
+    // Subtle decorative turned joint trim rings (flush & refined, not oversized donuts)
+    [
+      { z: 2.42, r: 0.366, tube: 0.016, mat: this.creamTrimMat },
+      { z: 2.31, r: 0.344, tube: 0.011, mat: this.woodAccentMat },
+      { z: -2.61, r: 0.316, tube: 0.015, mat: this.creamTrimMat },
+      { z: -2.71, r: 0.294, tube: 0.010, mat: this.woodAccentMat },
+      { z: -3.49, r: 0.330, tube: 0.015, mat: this.creamTrimMat },
+    ].forEach(({ z, r, tube, mat }) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 14, 42), mat);
       ring.position.z = z;
       this.recorderGroup.add(ring);
     });
 
-    // Flared bell at footjoint (-Z end)
-    const bellGeo = new THREE.CylinderGeometry(0.39, 0.29, 0.65, 36);
-    bellGeo.rotateX(Math.PI / 2);
-    const bellMesh = new THREE.Mesh(bellGeo, this.bodyMat);
-    bellMesh.position.z = -3.85;
-    bellMesh.castShadow = true;
-    this.recorderGroup.add(bellMesh);
+    // Authentic Labium (fipple window + beveled windway ramp on top of headjoint)
+    const windowGroup = new THREE.Group();
+    windowGroup.position.set(0, 0.315, 3.18);
+    const windowSlot = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.07, 0.24), this.darkInsideMat);
+    windowSlot.position.set(0, 0.01, 0.06);
+    windowGroup.add(windowSlot);
+    const rampGeo = new THREE.BoxGeometry(0.17, 0.04, 0.24);
+    const rampMesh = new THREE.Mesh(rampGeo, this.bodyMat);
+    rampMesh.position.set(0, 0.01, -0.12);
+    rampMesh.rotation.x = 0.26;
+    windowGroup.add(rampMesh);
+    this.recorderGroup.add(windowGroup);
 
     // Build tone holes 0-7 + interactive indicator rings + numbered badges
     this.holeRings = [];
