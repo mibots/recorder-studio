@@ -56,6 +56,114 @@ function createSkinMaterial() {
   });
 }
 
+function createNailMaterial() {
+  return new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(0xffffff),
+    vertexColors: true,
+    roughness: 0.23,
+    metalness: 0.0,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.16,
+    reflectivity: 0.65,
+    side: THREE.DoubleSide,
+  });
+}
+
+/**
+ * Exact dorsal nailbed specifications measured directly in each `*-phalanx-distal` bone's
+ * local space (`hand-left.glb` & `hand-right.glb`), where +Y is dorsal, -Z points to fingertip.
+ */
+const NAIL_SPECS = {
+  'thumb-phalanx-distal':         { zStart: -0.0086, zEnd: -0.0206, halfW: 0.0056, yBase: 0.00578, archDrop: 0.00165, tipDrop: 0.00020, cxL: -0.0003, cxR:  0.0003 },
+  'index-finger-phalanx-distal':  { zStart: -0.0092, zEnd: -0.0196, halfW: 0.0044, yBase: 0.00615, archDrop: 0.00155, tipDrop: 0.00026, cxL: -0.0004, cxR:  0.0004 },
+  'middle-finger-phalanx-distal': { zStart: -0.0104, zEnd: -0.0218, halfW: 0.0047, yBase: 0.00650, archDrop: 0.00165, tipDrop: 0.00030, cxL:  0.0004, cxR: -0.0004 },
+  'ring-finger-phalanx-distal':   { zStart: -0.0096, zEnd: -0.0203, halfW: 0.0044, yBase: 0.00668, archDrop: 0.00155, tipDrop: 0.00018, cxL:  0.0000, cxR:  0.0000 },
+  'pinky-finger-phalanx-distal':  { zStart: -0.0092, zEnd: -0.0189, halfW: 0.0037, yBase: 0.00598, archDrop: 0.00140, tipDrop: 0.00058, cxL:  0.0003, cxR: -0.0003 },
+};
+
+function buildAnatomicalNailGeometry(cfg, side) {
+  const segU = 14;
+  const segV = 14;
+  const cx = side < 0 ? cfg.cxL : cfg.cxR;
+  const lenZ = cfg.zEnd - cfg.zStart; // negative (-Z toward fingertip)
+
+  const colBed = new THREE.Color(0xf3b8ad);    // Warm rosy pink nailbed
+  const colLunula = new THREE.Color(0xfbe5de); // Pale half-moon lunula at cuticle
+  const colEdge = new THREE.Color(0xfdf2e7);   // Clean trimmed natural ivory free-edge
+  const tmpCol = new THREE.Color();
+
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV; // 0 = proximal cuticle, 1 = distal free edge
+    // Rounded cuticle & rounded free-edge contour taper
+    let widthScale = 1.0;
+    if (v < 0.22) {
+      const t = v / 0.22;
+      widthScale = 0.72 + 0.28 * Math.sin(t * Math.PI * 0.5);
+    } else if (v > 0.78) {
+      const t = (v - 0.78) / 0.22;
+      widthScale = 0.76 + 0.24 * Math.cos(t * Math.PI * 0.5);
+    }
+
+    // Gentle longitudinal arch: tucks smoothly into cuticle at v=0 and follows distal pad taper
+    const cuticleTuck = v < 0.16 ? -0.00042 * (1 - v / 0.16) ** 2 : 0;
+    const longCrown = Math.sin(v * Math.PI) * 0.00024 - cfg.tipDrop * v * v + cuticleTuck;
+
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = (iu / segU) * 2 - 1; // -1..1 across nail width
+      const x = cx + u * cfg.halfW * widthScale;
+
+      // Round out the proximal & distal corners slightly along Z for an organic squircle nail silhouette
+      const cornerPull = (u * u) * (v < 0.5 ? 0.10 * (1 - v * 2) : 0.12 * (v * 2 - 1));
+      const vEff = THREE.MathUtils.clamp(v + (v < 0.5 ? cornerPull : -cornerPull), 0, 1);
+      const z = cfg.zStart + lenZ * vEff;
+
+      // Transverse C-arch: lateral edges sink cleanly into skin nailfolds!
+      const transDrop = cfg.archDrop * (u * u);
+      const y = cfg.yBase + longCrown - transDrop;
+
+      positions.push(x, y, z);
+
+      // Subtle anatomical coloring: lunula crescent + rosy nailbed + short trimmed ivory free edge
+      tmpCol.copy(colBed);
+      const lunulaDist = Math.hypot(u * 0.85, (v - 0.04) / 0.22);
+      if (lunulaDist < 1.0) {
+        tmpCol.lerp(colLunula, smooth(1 - lunulaDist) * 0.78);
+      }
+      if (v > 0.82) {
+        const edgeMix = smooth((v - 0.82) / 0.14);
+        tmpCol.lerp(colEdge, edgeMix * 0.92);
+      }
+      // Subtle lateral nailfold shading
+      if (Math.abs(u) > 0.78) {
+        tmpCol.multiplyScalar(1 - 0.06 * ((Math.abs(u) - 0.78) / 0.22));
+      }
+      colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+    }
+  }
+
+  const rowStride = segU + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * rowStride + iu;
+      const b = a + 1;
+      const c = a + rowStride;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function makeGripOrientation(side) {
   const m = new THREE.Matrix4();
   if (side < 0) {
@@ -85,6 +193,7 @@ export class RiggedHumanHands {
     this.chains = [];
     this.phase = 0;
     this.skinMat = createSkinMaterial();
+    this.nailMat = createNailMaterial();
     this.cuffMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
     this.sleeveMat = new THREE.MeshStandardMaterial({ color: 0x2f63c8, roughness: 0.82 });
     this._u = new THREE.Vector3();
@@ -115,6 +224,18 @@ export class RiggedHumanHands {
               o.frustumCulled = false;
             }
             if (o.isBone) bones[o.name] = o;
+          });
+
+          // Attach anatomical 3D fingernails directly to all 5 distal phalanx bones
+          Object.entries(NAIL_SPECS).forEach(([boneName, nailCfg]) => {
+            const distalBone = bones[boneName];
+            if (!distalBone) return;
+            const nailGeo = buildAnatomicalNailGeometry(nailCfg, side);
+            const nailMesh = new THREE.Mesh(nailGeo, this.nailMat);
+            nailMesh.name = `nail-${boneName}`;
+            nailMesh.castShadow = false;
+            nailMesh.receiveShadow = true;
+            distalBone.add(nailMesh);
           });
 
           const wrapper = new THREE.Group();

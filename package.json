@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "牧童笛之達人 (P3–P6)：小學高音牧童笛 3D 第一視角指法 × 太鼓風格實時演奏平台",
+  "description": "牧童笛之達人 (P3–P6)：小學高音牧童笛 3D 第一視角指法 × 牧童笛實時演奏平台",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

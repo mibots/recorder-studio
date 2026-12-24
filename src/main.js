@@ -1249,7 +1249,7 @@ function finishPlayback() {
     if (rank === 'S' || rank === 'A') {
       dom.sumComment.textContent = '🌟 表現非常出色！音準與節拍均十分穩定，你已是小小牧童笛達人！';
     } else if (rank === 'B') {
-      dom.sumComment.textContent = '👏 表現不錯！請留意五線譜及太鼓軌道上方標示的 ↑（偏高）或 ↓（偏低）音符，再嘗試一次爭取 S 級！';
+      dom.sumComment.textContent = '👏 表現不錯！請留意五線譜及牧童笛軌道上方標示的 ↑（偏高）或 ↓（偏低）音符，再嘗試一次爭取 S 級！';
     } else {
       dom.sumComment.textContent = '💪 繼續加油！建議先點擊「🎧 示範吹奏」並將速度調慢至 0.6x 或 0.8x 熟習指法，很快便會大幅進步！';
     }
@@ -1684,7 +1684,7 @@ function showPortalSongSelectStep() {
   const g = GRADES.find((x) => x.id === state.grade) || GRADES[1];
   const m = getGradeMascot(state.grade);
   if (dom.songsMascot) dom.songsMascot.innerHTML = m.svg;
-  if (dom.songsStageTitle) dom.songsStageTitle.textContent = `🥁 ${g.label} 太鼓選歌舞台`;
+  if (dom.songsStageTitle) dom.songsStageTitle.textContent = `🎵 ${g.label} 牧童笛選歌舞台`;
 
   dom.studioShell.classList.add('hidden');
   dom.portalScreen.classList.remove('hidden');

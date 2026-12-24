@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>牧童笛之達人 (P3–P6) · 太鼓風格互動學習與演奏平台</title>
-  <meta name="description" content="專為香港小學三至六年級音樂課設計的太鼓風格高音牧童笛互動平台：3D 第一視角真實雙手指法、太鼓實時演奏遊戲、五線譜同步顯示與麥克風音準入拍評分。" />
+  <title>牧童笛之達人 (P3–P6) · 牧童笛互動學習與演奏平台</title>
+  <meta name="description" content="專為香港小學三至六年級音樂課設計的高音牧童笛互動平台：3D 第一視角真實雙手指法、牧童笛實時演奏遊戲、五線譜同步顯示與麥克風音準入拍評分。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='29' fill='%23e5392e' stroke='%23231815' stroke-width='4'/><circle cx='32' cy='32' r='21' fill='%23fff6d6' stroke='%23231815' stroke-width='2.5'/><circle cx='24' cy='29' r='3.2' fill='%23231815'/><circle cx='40' cy='29' r='3.2' fill='%23231815'/><path d='M25 38 Q32 45 39 38' fill='none' stroke='%23e5392e' stroke-width='3.5' stroke-linecap='round'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,7 +13,7 @@
 </head>
 <body>
   <!-- =========================================================
-       TAIKO NO TATSUJIN FESTIVAL LANDING PORTAL
+       RECORDER FESTIVAL LANDING PORTAL
        Step 1: Grade Select -> Step 2: 3 Arcade Mode Select
        ========================================================= -->
   <div id="portal-screen" class="portal-screen">
@@ -52,7 +52,7 @@
         </div>
         <div>
           <strong>牧童笛之達人 · 小學音樂祭</strong>
-          <span>P3 – P6 3D 第一視角指法 × 太鼓實時演奏平台</span>
+          <span>P3 – P6 3D 第一視角指法 × 牧童笛實時演奏平台</span>
         </div>
       </div>
       <div class="portal-top-actions">
@@ -63,14 +63,14 @@
       </div>
     </header>
 
-    <!-- STEP 1: PICK YOUR GRADE (Taiko Difficulty-Style Cards) -->
+    <!-- STEP 1: PICK YOUR GRADE -->
     <section id="portal-step-grade" class="portal-stage">
       <div class="portal-hero-copy">
         <div class="taiko-title-plaque">
-          <span class="portal-kicker">太鼓祭典模式 · 免登入亦可即時練習</span>
+          <span class="portal-kicker">牧童笛音樂祭 · 免登入亦可即時練習</span>
           <h2>請選擇你的年級！</h2>
         </div>
-        <p>選擇年級後，即可進入「學指法」、「考考我」或「跟著吹（五線譜＋太鼓遊戲）」！</p>
+        <p>選擇年級後，即可進入「學指法」、「考考我」或「跟著吹（五線譜＋牧童笛遊戲）」！</p>
       </div>
 
       <div class="grade-cards-grid">
@@ -154,13 +154,13 @@
           <span class="mode-ribbon">演奏遊戲</span>
           <span class="mode-emoji">🥁</span>
           <h3>跟著吹</h3>
-          <p>像太鼓之達人一樣先試聽並選擇樂曲！五線譜與太鼓實時遊戲同步顯示，即時評分升級！</p>
-          <span class="mode-go">進入選歌舞台 ▶</span>
+          <p>先試聽並選擇課本樂曲！五線譜與實時節奏軌道同步移動，即時評分升級！</p>
+          <span class="mode-go">進入牧童笛選歌舞台 ▶</span>
         </button>
       </div>
     </section>
 
-    <!-- STEP 3: TAIKO NO TATSUJIN SONG SELECT STAGE (跟著吹先選歌並試聽音樂!) -->
+    <!-- STEP 3: RECORDER SONG SELECT STAGE (牧童笛選歌舞台) -->
     <section id="portal-step-songs" class="portal-stage hidden">
       <div class="hub-top-row">
         <div class="nav-btn-pair">
@@ -170,7 +170,7 @@
         <div class="hub-greeting">
           <span id="songs-mascot" class="hub-mascot"></span>
           <div>
-            <h2 id="songs-stage-title">🥁 小四 P4 太鼓選歌舞台</h2>
+            <h2 id="songs-stage-title">🎵 小四 P4 牧童笛選歌舞台</h2>
             <p id="songs-stage-sub">點選下方任何樂曲即可即時試聽旋律，選好後即可開始演奏！</p>
           </div>
         </div>
@@ -368,10 +368,10 @@
           </div>
         </div>
 
-        <!-- Dual Simultaneous Display: Top = VexFlow Engraved Staff, Bottom = Taiko Rhythm Highway -->
+        <!-- Dual Simultaneous Display: Top = VexFlow Engraved Staff, Bottom = Recorder Rhythm Highway -->
         <div id="score-drawer" class="score-drawer hidden">
           <div class="score-meta-bar">
-            <span class="dual-mode-badge">🎼 五線譜 ＋ 🥁 太鼓演奏</span>
+            <span class="dual-mode-badge">🎼 五線譜 ＋ 🎵 牧童笛演奏</span>
             <span id="score-active-title" class="score-title">Amazing Grace</span>
             <span id="score-live-tip" class="score-live-tip">留意領袖點笛數拍，準備吸氣後吹奏</span>
             <div class="staff-zoom-group" role="group" aria-label="五線譜縮放">
@@ -543,12 +543,12 @@
         </div>
       </div>
 
-      <!-- TAB 3: PLAY ALONG (TAIKO SONG SELECT + DUAL DISPLAY) -->
+      <!-- TAB 3: PLAY ALONG (RECORDER SONG SELECT + DUAL DISPLAY) -->
       <div id="panel-play" class="tab-panel">
         <div class="section-block">
           <div class="section-head">
-            <h2>🥁 樂曲選擇</h2>
-            <button id="btn-open-song-select" class="mini-taiko-link" type="button">🎵 選歌舞台</button>
+            <h2>🎵 樂曲選擇</h2>
+            <button id="btn-open-song-select" class="mini-taiko-link" type="button">🎵 牧童笛選歌舞台</button>
           </div>
           <div class="term-filter-bar compact" id="studio-term-filter" role="group" aria-label="演奏室學期篩選">
             <button class="term-pill active" data-term="all" type="button">全學年</button>
