@@ -325,99 +325,214 @@ export class Recorder3DScene {
   }
 
   _buildHands() {
-    // Stylized, friendly classroom-ready 3D hands (left hand on upper barrel, right hand on lower barrel)
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xf4c7a1,
-      roughness: 0.62,
-      metalness: 0.02,
+    // Realistic warm soft-skin material with subtle sheen
+    const skinMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf1c29b,
+      roughness: 0.56,
+      metalness: 0.0,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.65,
+      sheen: 0.35,
+      sheenRoughness: 0.7,
+      sheenColor: new THREE.Color(0xffe4cc),
     });
-    const sleeveLeftMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4d71, // Soft navy cuff
+
+    const palmShadeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xeab68c,
+      roughness: 0.6,
+      metalness: 0.0,
+      sheen: 0.25,
+      sheenColor: new THREE.Color(0xffdfc4),
+    });
+
+    const nailMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfce7dc,
+      roughness: 0.22,
+      metalness: 0.0,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.18,
+    });
+
+    const sleeveMat = new THREE.MeshStandardMaterial({
+      color: 0x334766, // Clean school-uniform navy sleeve
       roughness: 0.85,
     });
-    const sleeveRightMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4d71,
-      roughness: 0.85,
-    });
 
-    // Left Palm (positioned on the left -X side of the upper recorder)
-    const leftPalmGroup = new THREE.Group();
-    leftPalmGroup.position.set(-1.38, -0.18, 0.78);
-    this.recorderGroup.add(leftPalmGroup);
+    // Helper: build an organic sculpted palm + forearm for left (-1) or right (+1) hand
+    const buildSculptedHandBase = (side, zCenter, palmLength) => {
+      const group = new THREE.Group();
+      group.position.set(side * 1.24, -0.22, zCenter);
+      this.recorderGroup.add(group);
 
-    const palmGeo = new THREE.BoxGeometry(0.95, 0.48, 2.05);
-    const leftPalm = new THREE.Mesh(palmGeo, skinMat);
-    leftPalm.castShadow = true;
-    leftPalmGroup.add(leftPalm);
+      // Soft rounded metacarpal palm (ellipsoid)
+      const palmGeo = new THREE.SphereGeometry(0.54, 24, 20);
+      palmGeo.scale(1.05, 0.44, palmLength / 1.05);
+      const palm = new THREE.Mesh(palmGeo, skinMat);
+      palm.castShadow = true;
+      palm.receiveShadow = true;
+      group.add(palm);
 
-    const leftWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.4, 20), sleeveLeftMat);
-    leftWrist.rotation.z = Math.PI / 2.2;
-    leftWrist.rotation.y = -0.35;
-    leftWrist.position.set(-0.92, -0.22, 0.45);
-    leftPalmGroup.add(leftWrist);
+      // Thenar thumb-base muscle cushion (inner side toward +Z)
+      const thenarGeo = new THREE.SphereGeometry(0.32, 18, 16);
+      thenarGeo.scale(0.95, 0.58, 1.35);
+      const thenar = new THREE.Mesh(thenarGeo, palmShadeMat);
+      thenar.position.set(-side * 0.22, -0.14, 0.46);
+      group.add(thenar);
 
-    // Right Palm (positioned on the right +X side of the lower recorder)
-    const rightPalmGroup = new THREE.Group();
-    rightPalmGroup.position.set(1.38, -0.22, -1.92);
-    this.recorderGroup.add(rightPalmGroup);
+      // Smooth tapered wrist extending outward & slightly back toward player
+      const wristGeo = new THREE.CylinderGeometry(0.32, 0.38, 1.05, 22);
+      wristGeo.rotateZ(side * Math.PI / 2.25);
+      const wrist = new THREE.Mesh(wristGeo, skinMat);
+      wrist.position.set(side * 0.72, -0.18, 0.34);
+      wrist.rotation.y = -side * 0.32;
+      wrist.castShadow = true;
+      group.add(wrist);
 
-    const rightPalm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 2.45), skinMat);
-    rightPalm.castShadow = true;
-    rightPalmGroup.add(rightPalm);
+      // Soft cuff & forearm
+      const cuffGeo = new THREE.CylinderGeometry(0.41, 0.48, 1.65, 24);
+      cuffGeo.rotateZ(side * Math.PI / 2.25);
+      const cuff = new THREE.Mesh(cuffGeo, sleeveMat);
+      cuff.position.set(side * 1.55, -0.34, 0.65);
+      cuff.rotation.y = -side * 0.32;
+      group.add(cuff);
 
-    const rightWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.4, 20), sleeveRightMat);
-    rightWrist.rotation.z = -Math.PI / 2.2;
-    rightWrist.rotation.y = 0.35;
-    rightWrist.position.set(0.92, -0.22, 0.5);
-    rightPalmGroup.add(rightWrist);
+      return group;
+    };
 
-    // Right support thumb (under barrel near hole 4-5)
-    const supportThumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.65, 8, 14), skinMat);
-    supportThumb.rotation.z = Math.PI / 2.15;
-    supportThumb.position.set(0.38, -0.44, -1.22);
-    this.recorderGroup.add(supportThumb);
+    // Left hand (upper holes 0-3) & Right hand (lower holes 4-7)
+    buildSculptedHandBase(-1, 0.76, 1.85);
+    buildSculptedHandBase(1, -1.94, 2.25);
 
-    // Build 8 articulated fingers (0 = Left Thumb underneath; 1-3 = Left Top; 4-7 = Right Top)
+    // Right support thumb cradling the underside of the recorder near hole 4-5
+    const rThumbGroup = new THREE.Group();
+    rThumbGroup.position.set(0.82, -0.36, -1.16);
+    this.recorderGroup.add(rThumbGroup);
+    const rtSeg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.38, 10, 16), skinMat);
+    rtSeg1.rotation.z = Math.PI / 2.1;
+    rtSeg1.position.set(-0.24, -0.06, 0.04);
+    rThumbGroup.add(rtSeg1);
+    const rtSeg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 10, 16), skinMat);
+    rtSeg2.rotation.z = Math.PI / 1.95;
+    rtSeg2.position.set(-0.58, -0.08, 0.02);
+    rThumbGroup.add(rtSeg2);
+
+    // Build 8 realistic multi-segment articulated fingers
+    // (0 = Left Thumb underneath; 1-3 = Left Index/Middle/Ring; 4-7 = Right Index/Middle/Ring/Pinky)
     this.fingers = [];
 
     for (let i = 0; i < 8; i++) {
       const isThumb = i === 0;
       const isLeft = i <= 3;
+      const dir = isLeft ? 1 : -1; // +1 reaches rightward from left hand, -1 reaches leftward from right hand
       const z = HOLE_Z[i];
-      const x = HOLE_X[i];
+      const xOffset = HOLE_X[i];
 
       const pivot = new THREE.Group();
       if (isThumb) {
-        pivot.position.set(-0.88, -0.42, z);
+        pivot.position.set(-0.84, -0.38, z);
       } else if (isLeft) {
-        pivot.position.set(-0.96, 0.16, z);
+        pivot.position.set(-0.98, 0.04, z);
       } else {
-        pivot.position.set(0.96, 0.14, z);
+        pivot.position.set(0.98, 0.02, z);
       }
       this.recorderGroup.add(pivot);
 
-      const length = isThumb ? 0.78 : (i === 7 ? 0.82 : 0.94);
-      const radius = isThumb ? 0.125 : (i === 7 ? 0.095 : 0.112);
+      const baseR = isThumb ? 0.12 : (i === 7 ? 0.088 : 0.105);
 
-      // Finger shaft (extends from pivot toward hole center)
-      const dir = isLeft ? 1 : -1;
-      const fingerMesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 10, 16), skinMat);
-      fingerMesh.rotation.z = Math.PI / 2;
-      fingerMesh.position.set(dir * (length * 0.5), isThumb ? -0.02 : 0.25, 0);
-      fingerMesh.castShadow = true;
-      fingerMesh.userData = { holeIndex: i };
-      pivot.add(fingerMesh);
-      this.clickableMeshes.push(fingerMesh);
+      // Subtle knuckle dome at base of each finger
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(baseR * 1.12, 16, 14), skinMat);
+      knuckle.position.set(0, isThumb ? 0 : 0.08, 0);
+      pivot.add(knuckle);
 
-      // Colored fingertip indicator cap (matches textbook left/right hand colors)
-      const tipMat = new THREE.MeshStandardMaterial({
-        color: isLeft ? LEFT_COLOR : RIGHT_COLOR,
-        roughness: 0.4,
-      });
-      const tipBand = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.04, radius * 1.04, 0.12, 16), tipMat);
-      tipBand.rotation.z = Math.PI / 2;
-      tipBand.position.set(dir * (length * 0.88) + (i === 7 ? x * 0.5 : 0), isThumb ? -0.02 : 0.25, 0);
-      pivot.add(tipBand);
+      let tipMat;
+      if (isThumb) {
+        // 2-segment anatomical left thumb curving gently under hole 0
+        const s1 = new THREE.Mesh(new THREE.CapsuleGeometry(baseR, 0.36, 10, 16), skinMat);
+        s1.rotation.z = Math.PI / 2.08;
+        s1.position.set(0.24, -0.04, 0);
+        s1.castShadow = true;
+        s1.userData = { holeIndex: i };
+        pivot.add(s1);
+        this.clickableMeshes.push(s1);
+
+        const joint = new THREE.Mesh(new THREE.SphereGeometry(baseR * 1.02, 14, 12), skinMat);
+        joint.position.set(0.45, -0.05, 0);
+        pivot.add(joint);
+
+        const s2 = new THREE.Mesh(new THREE.CapsuleGeometry(baseR * 0.94, 0.34, 10, 16), skinMat);
+        s2.rotation.z = Math.PI / 1.92;
+        s2.position.set(0.66, -0.03, 0);
+        s2.castShadow = true;
+        s2.userData = { holeIndex: i };
+        pivot.add(s2);
+        this.clickableMeshes.push(s2);
+
+        // Subtle thumb nail on underside
+        const nail = new THREE.Mesh(new THREE.SphereGeometry(baseR * 0.72, 12, 10), nailMat);
+        nail.scale.set(1.15, 0.25, 0.85);
+        nail.position.set(0.77, -0.12, 0);
+        pivot.add(nail);
+
+        tipMat = new THREE.MeshStandardMaterial({ color: LEFT_COLOR, roughness: 0.45 });
+      } else {
+        // 3-segment gently arched finger (proximal -> middle -> distal pad + fingernail)
+        const reachScale = i === 7 ? 0.88 : 1.0;
+
+        // Proximal phalanx (rises slightly in natural arch)
+        const seg1 = new THREE.Mesh(new THREE.CapsuleGeometry(baseR, 0.36 * reachScale, 10, 16), skinMat);
+        seg1.rotation.z = dir * (Math.PI / 2 - 0.34);
+        seg1.position.set(dir * 0.22 * reachScale, 0.19, 0);
+        seg1.castShadow = true;
+        seg1.userData = { holeIndex: i };
+        pivot.add(seg1);
+        this.clickableMeshes.push(seg1);
+
+        // PIP joint
+        const j1 = new THREE.Mesh(new THREE.SphereGeometry(baseR * 1.0, 14, 12), skinMat);
+        j1.position.set(dir * 0.43 * reachScale, 0.28, 0);
+        pivot.add(j1);
+
+        // Middle phalanx (levels across toward hole)
+        const seg2 = new THREE.Mesh(new THREE.CapsuleGeometry(baseR * 0.94, 0.32 * reachScale, 10, 16), skinMat);
+        seg2.rotation.z = dir * (Math.PI / 2 + 0.08);
+        seg2.position.set(dir * 0.62 * reachScale, 0.29, 0);
+        seg2.castShadow = true;
+        seg2.userData = { holeIndex: i };
+        pivot.add(seg2);
+        this.clickableMeshes.push(seg2);
+
+        // DIP joint
+        const j2 = new THREE.Mesh(new THREE.SphereGeometry(baseR * 0.92, 14, 12), skinMat);
+        j2.position.set(dir * 0.79 * reachScale, 0.27, 0);
+        pivot.add(j2);
+
+        // Distal fingertip pad (gently angles down to seal the tone hole flatly)
+        const tipX = dir * 0.92 * reachScale + (i === 7 ? xOffset * 0.5 : 0);
+        const seg3 = new THREE.Mesh(new THREE.CapsuleGeometry(baseR * 0.88, 0.22 * reachScale, 10, 16), skinMat);
+        seg3.rotation.z = dir * (Math.PI / 2 + 0.26);
+        seg3.position.set(tipX, 0.23, 0);
+        seg3.castShadow = true;
+        seg3.userData = { holeIndex: i };
+        pivot.add(seg3);
+        this.clickableMeshes.push(seg3);
+
+        // Natural glossy fingernail on top of fingertip
+        const nail = new THREE.Mesh(new THREE.SphereGeometry(baseR * 0.65, 12, 10), nailMat);
+        nail.scale.set(1.15, 0.22, 0.82);
+        nail.position.set(tipX + dir * 0.04, 0.30, 0);
+        nail.rotation.z = -dir * 0.22;
+        pivot.add(nail);
+
+        // Subtle thin hand-color accent ring near knuckle (keeps fingers realistic while preserving left/right visual cue)
+        tipMat = new THREE.MeshStandardMaterial({
+          color: isLeft ? LEFT_COLOR : RIGHT_COLOR,
+          roughness: 0.4,
+        });
+        const accentRing = new THREE.Mesh(new THREE.TorusGeometry(baseR * 1.02, 0.016, 10, 20), tipMat);
+        accentRing.rotation.y = Math.PI / 2;
+        accentRing.position.set(dir * 0.16 * reachScale, 0.16, 0);
+        pivot.add(accentRing);
+      }
 
       this.fingers.push({
         index: i,
@@ -576,15 +691,15 @@ export class Recorder3DScene {
           // Thumb sits underneath: val=1 presses flush against back hole; val=0.5 slides slightly for pinched half-hole; val=0 lifts away downward
           const lift = (1 - val) * 0.34;
           const halfSlide = Math.abs(target - 0.5) < 0.1 ? -0.11 : 0;
-          f.pivot.position.y = -0.42 - lift;
+          f.pivot.position.y = -0.38 - lift;
           f.pivot.position.z = HOLE_Z[0] + halfSlide;
           f.pivot.rotation.z = (1 - val) * 0.25;
         } else {
           // Top fingers lift upward smoothly when open (val=0) and press down when closed (val=1)
           const dir = f.isLeft ? 1 : -1;
-          const liftAngle = (1 - val) * 0.36;
+          const liftAngle = (1 - val) * 0.34;
           f.pivot.rotation.z = dir * liftAngle;
-          f.pivot.position.y = 0.14 + (1 - val) * 0.12;
+          f.pivot.position.y = 0.08 + (1 - val) * 0.14;
         }
 
         // Update hole fill & ring visuals
