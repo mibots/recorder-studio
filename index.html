@@ -660,6 +660,109 @@
     </div>
   </div>
 
+  <!-- Taiko no Tatsujin Post-Performance Results Screen (成績發表！) -->
+  <div id="taiko-result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tr-title">
+    <div class="taiko-result-card">
+      <div class="tr-banner">
+        <div class="tr-banner-left">
+          <span class="tr-kicker">🥁 成績發表！</span>
+          <h2 id="tr-title">Amazing Grace</h2>
+        </div>
+        <button id="btn-tr-close" class="modal-close" type="button" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="tr-body">
+        <!-- Soul Gauge Row -->
+        <div class="tr-soul-section">
+          <div class="tr-soul-head">
+            <span>魂量表達成度</span>
+            <strong id="tr-clear-badge" class="tr-clear-badge">合格！CLEAR</strong>
+          </div>
+          <div class="tr-soul-bar-wrap">
+            <div class="tr-soul-track">
+              <div id="tr-soul-fill" class="tr-soul-fill" style="width: 0%;"></div>
+              <div class="tr-soul-norma" title="合格線 (75%)"><span>合格線</span></div>
+            </div>
+            <div id="tr-soul-orb" class="tr-soul-orb">魂</div>
+          </div>
+        </div>
+
+        <!-- Center Stage: Crown Stamp + Mascot + Score Breakdown -->
+        <div class="tr-main-grid">
+          <div class="tr-left-col">
+            <div id="tr-crown-stamp" class="tr-crown-stamp rank-s">
+              <span id="tr-crown-icon" class="tr-crown-icon">👑</span>
+              <strong id="tr-rank-letter" class="tr-rank-letter">S</strong>
+              <span id="tr-rank-title" class="tr-rank-title">金冠 · 牧童笛達人</span>
+            </div>
+            <div class="tr-mascot-cheer">
+              <div id="tr-mascot" class="tr-mascot"></div>
+              <p id="tr-comment" class="tr-comment">表現非常出色！</p>
+            </div>
+          </div>
+
+          <div class="tr-right-col">
+            <div class="tr-total-score-box">
+              <span>總得分 SCORE</span>
+              <strong id="tr-score">000000</strong>
+            </div>
+
+            <div class="tr-judge-grid">
+              <div class="tr-judge-row j-perfect">
+                <span class="tr-j-pill">良</span>
+                <span class="tr-j-desc">音準入拍均準確</span>
+                <strong id="tr-cnt-perfect">0</strong>
+              </div>
+              <div class="tr-judge-row j-good">
+                <span class="tr-j-pill">可</span>
+                <span class="tr-j-desc">音準合格</span>
+                <strong id="tr-cnt-good">0</strong>
+              </div>
+              <div class="tr-judge-row j-off">
+                <span class="tr-j-pill">偏音</span>
+                <span class="tr-j-desc">偏高或偏低</span>
+                <strong id="tr-cnt-off">0</strong>
+              </div>
+              <div class="tr-judge-row j-miss">
+                <span class="tr-j-pill">不可</span>
+                <span class="tr-j-desc">漏音或錯音</span>
+                <strong id="tr-cnt-miss">0</strong>
+              </div>
+            </div>
+
+            <div class="tr-extra-stats">
+              <div>
+                <span>最高連擊 MAX COMBO</span>
+                <strong id="tr-combo">0</strong>
+              </div>
+              <div>
+                <span>音準準確率</span>
+                <strong id="tr-pitch">0%</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- XP / Level-Up Banner -->
+        <div id="tr-xp-box" class="tr-xp-box">
+          <div class="tr-xp-row">
+            <strong id="tr-xp-msg">✨ 獲得經驗值！</strong>
+            <span id="tr-xp-level">Lv.1</span>
+          </div>
+          <div class="tr-xp-track">
+            <div id="tr-xp-fill" class="tr-xp-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Arcade Action Buttons -->
+        <div class="tr-actions">
+          <button id="btn-tr-replay" class="grade-play-btn tr-btn" type="button">🔄 再挑戰一次！</button>
+          <button id="btn-tr-songs" class="demo-btn tr-btn" type="button">🎵 返回選擇樂曲</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

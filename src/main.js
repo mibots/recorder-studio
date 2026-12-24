@@ -234,6 +234,32 @@ const dom = {
   tdSongsList: document.getElementById('td-songs-list'),
   tdStudentTbody: document.getElementById('td-student-tbody'),
 
+  // Taiko Post-Song Results Screen Modal
+  taikoResultModal: document.getElementById('taiko-result-modal'),
+  btnTrClose: document.getElementById('btn-tr-close'),
+  btnTrReplay: document.getElementById('btn-tr-replay'),
+  btnTrSongs: document.getElementById('btn-tr-songs'),
+  trTitle: document.getElementById('tr-title'),
+  trClearBadge: document.getElementById('tr-clear-badge'),
+  trSoulFill: document.getElementById('tr-soul-fill'),
+  trSoulOrb: document.getElementById('tr-soul-orb'),
+  trCrownStamp: document.getElementById('tr-crown-stamp'),
+  trCrownIcon: document.getElementById('tr-crown-icon'),
+  trRankLetter: document.getElementById('tr-rank-letter'),
+  trRankTitle: document.getElementById('tr-rank-title'),
+  trMascot: document.getElementById('tr-mascot'),
+  trComment: document.getElementById('tr-comment'),
+  trScore: document.getElementById('tr-score'),
+  trCntPerfect: document.getElementById('tr-cnt-perfect'),
+  trCntGood: document.getElementById('tr-cnt-good'),
+  trCntOff: document.getElementById('tr-cnt-off'),
+  trCntMiss: document.getElementById('tr-cnt-miss'),
+  trCombo: document.getElementById('tr-combo'),
+  trPitch: document.getElementById('tr-pitch'),
+  trXpMsg: document.getElementById('tr-xp-msg'),
+  trXpLevel: document.getElementById('tr-xp-level'),
+  trXpFill: document.getElementById('tr-xp-fill'),
+
   // Live meters
   readoutTarget: document.getElementById('readout-target'),
   readoutTargetHz: document.getElementById('readout-target-hz'),
@@ -810,9 +836,10 @@ function finishPlayback() {
       .map((ev, i) => (state.playResults[i] ? { noteId: ev.note, status: state.playResults[i].status } : null))
       .filter(Boolean);
 
+    let xpRes = null;
     const activeStu = getActiveStudent();
     if (activeStu) {
-      const xpRes = addPracticeRecord({
+      xpRes = addPracticeRecord({
         songId: song.id,
         songTitle: song.title,
         grade: state.grade,
@@ -832,8 +859,77 @@ function finishPlayback() {
       }
     } else {
       dom.sumXpBanner.classList.remove('hidden');
-      dom.sumXpBanner.textContent = '💡 按頂部「👤 登入 / 紀錄」用學校戶口登入，即可累積 EXP 升級並登上全級排行榜！';
+      dom.sumXpBanner.textContent = '💡 請點選頂部「👤 登入 / 紀錄」使用學校戶口登入，即可累積 EXP 升級並登上全級排行榜！';
     }
+
+    openTaikoResultModal({
+      song,
+      rank,
+      score: taikoLane.score,
+      pitchPct,
+      maxCombo: taikoLane.maxCombo,
+      counts: taikoLane.counts,
+      soul: Math.round(taikoLane.soul),
+      comment: dom.sumComment.textContent,
+      xpRes,
+    });
+  }
+}
+
+function openTaikoResultModal({ song, rank, score, pitchPct, maxCombo, counts, soul, comment, xpRes }) {
+  if (!dom.taikoResultModal) return;
+
+  dom.trTitle.textContent = song ? song.title : '牧童笛樂曲';
+  const cleared = soul >= 75 || rank === 'S' || rank === 'A';
+  dom.trClearBadge.textContent = cleared ? '🎉 合格！CLEAR' : '💪 再接再厲！';
+  dom.trClearBadge.classList.toggle('cleared', cleared);
+  dom.trSoulFill.style.width = `${Math.max(4, Math.min(100, soul))}%`;
+  dom.trSoulOrb.classList.toggle('active', cleared);
+
+  const RANK_META = {
+    S: { cls: 'rank-s', icon: '👑', title: '金冠 · 牧童笛達人' },
+    A: { cls: 'rank-a', icon: '👑', title: '銀冠 · 優秀演奏' },
+    B: { cls: 'rank-b', icon: '⭐', title: '銅賞 · 表現良好' },
+    C: { cls: 'rank-c', icon: '🌱', title: '加油賞 · 繼續練習' },
+  };
+  const rm = RANK_META[rank] || RANK_META.B;
+  dom.trCrownStamp.className = `tr-crown-stamp ${rm.cls}`;
+  dom.trCrownIcon.textContent = rm.icon;
+  dom.trRankLetter.textContent = rank;
+  dom.trRankTitle.textContent = rm.title;
+
+  const activeStu = getActiveStudent();
+  const mascot = activeStu ? getMascotById(activeStu.mascotId) : getGradeMascot(state.grade);
+  dom.trMascot.innerHTML = mascot.svg;
+  dom.trComment.textContent = comment;
+
+  dom.trScore.textContent = String(score).padStart(6, '0');
+  dom.trCntPerfect.textContent = String(counts?.perfect || 0);
+  dom.trCntGood.textContent = String(counts?.good || 0);
+  dom.trCntOff.textContent = String(counts?.off || 0);
+  dom.trCntMiss.textContent = String(counts?.miss || 0);
+  dom.trCombo.textContent = String(maxCombo);
+  dom.trPitch.textContent = `${pitchPct}%`;
+
+  if (xpRes && activeStu) {
+    const lvl = getLevelInfo(activeStu.xp);
+    dom.trXpMsg.textContent = xpRes.leveledUp
+      ? `🎉 恭喜升級！獲得 +${xpRes.earnedXp} EXP，晉升至 Lv.${xpRes.newLevel} ${xpRes.newTitle}！`
+      : `✨ 獲得 +${xpRes.earnedXp} EXP！已自動記錄至全級排行榜與教師後台`;
+    dom.trXpLevel.textContent = `Lv.${lvl.level} ${lvl.title} (${lvl.xp} EXP)`;
+    dom.trXpFill.style.width = `${lvl.pct}%`;
+  } else {
+    dom.trXpMsg.textContent = '💡 登入學校戶口即可累積經驗值升級並登上全級牧童笛達人榜！';
+    dom.trXpLevel.textContent = '免登入模式';
+    dom.trXpFill.style.width = `${Math.min(100, pitchPct)}%`;
+  }
+
+  dom.taikoResultModal.classList.remove('hidden');
+}
+
+function closeTaikoResultModal() {
+  if (dom.taikoResultModal) {
+    dom.taikoResultModal.classList.add('hidden');
   }
 }
 
@@ -1421,6 +1517,21 @@ dom.leaderboardModal.addEventListener('click', (e) => {
 dom.lbTabs.forEach((tab) => {
   tab.addEventListener('click', () => renderLeaderboardForGrade(tab.dataset.lbGrade));
 });
+
+// Taiko Post-Song Results Screen events
+if (dom.btnTrClose) dom.btnTrClose.addEventListener('click', closeTaikoResultModal);
+if (dom.btnTrSongs) dom.btnTrSongs.addEventListener('click', closeTaikoResultModal);
+if (dom.btnTrReplay) {
+  dom.btnTrReplay.addEventListener('click', () => {
+    closeTaikoResultModal();
+    startPlayback('grade');
+  });
+}
+if (dom.taikoResultModal) {
+  dom.taikoResultModal.addEventListener('click', (e) => {
+    if (e.target === dom.taikoResultModal) closeTaikoResultModal();
+  });
+}
 
 // Roster Login & Teacher Login events
 dom.btnStudentProfile.addEventListener('click', openStudentModal);
