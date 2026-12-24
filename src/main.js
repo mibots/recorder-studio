@@ -116,6 +116,8 @@ const dom = {
   ssBpm: document.getElementById('ss-bpm'),
   ssChampion: document.getElementById('ss-champion'),
   ssFocusTip: document.getElementById('ss-focus-tip'),
+  ssSpeedBpmHint: document.getElementById('ss-speed-bpm-hint'),
+  ssSpeedButtons: document.querySelectorAll('#ss-speed-selector .seg-btn'),
   btnSsDemo: document.getElementById('btn-ss-demo'),
   btnSsGrade: document.getElementById('btn-ss-grade'),
   btnSsEnter: document.getElementById('btn-ss-enter'),
@@ -593,8 +595,10 @@ function renderSongList() {
       <span class="song-diff">${s.difficulty}</span>
     `;
     btn.addEventListener('click', () => {
+      const changedSong = state.selectedSongId !== s.id;
       stopPlayback();
       state.selectedSongId = s.id;
+      if (changedSong) setPlaybackSpeed(1.0);
       if (s.id === 'custom-score' && !state.customSong) {
         state.customSong = parseCustomScore(dom.customScoreInput.value);
       }
@@ -606,6 +610,47 @@ function renderSongList() {
   });
 }
 
+function setPlaybackSpeed(nextSpeed = 1.0, { restartIfPlaying = false } = {}) {
+  const spd = Number.isFinite(nextSpeed) && nextSpeed > 0 ? nextSpeed : 1.0;
+  state.speed = spd;
+  const isDefault = Math.abs(spd - 1.0) < 0.01;
+
+  const syncBtns = (nodeList) => {
+    if (!nodeList) return;
+    nodeList.forEach((b) => {
+      const bSpd = parseFloat(b.dataset.speed) || 1.0;
+      b.classList.toggle('active', Math.abs(bSpd - spd) < 0.01);
+    });
+  };
+  syncBtns(dom.speedButtons);
+  syncBtns(dom.ssSpeedButtons);
+
+  const song = getActiveSong();
+  const baseBpm = song?.defaultBpm || 76;
+  const effBpm = Math.round(baseBpm * spd);
+
+  if (dom.ssSpeedBpmHint) {
+    dom.ssSpeedBpmHint.textContent = isDefault
+      ? `預設原速 · ${effBpm} BPM`
+      : `${spd.toFixed(1)}x · ${effBpm} BPM`;
+  }
+  if (dom.scoreActiveTitle && song) {
+    dom.scoreActiveTitle.textContent = isDefault
+      ? `${song.title}（${effBpm} BPM · 預設速度）`
+      : `${song.title}（${effBpm} BPM · ${spd.toFixed(1)}x）`;
+  }
+
+  updateMetronomeUI();
+  if (standaloneMetroTimer) {
+    stopStandaloneMetronome();
+    toggleStandaloneMetronome();
+  }
+  if (restartIfPlaying && state.isPlaying) {
+    const modeToRestart = state.playSessionMode || 'demo';
+    startPlayback(modeToRestart);
+  }
+}
+
 function loadSelectedSong() {
   const song = getActiveSong();
   state.playNoteIndex = -1;
@@ -613,8 +658,12 @@ function loadSelectedSong() {
   currentLayout = computeScoreLayout(song);
   taikoLane.loadSong(song, state.labelMode);
 
+  const isDefaultSpd = Math.abs(state.speed - 1.0) < 0.01;
+  const effBpm = Math.round((song.defaultBpm || 76) * state.speed);
   dom.songFocusTip.textContent = song.focusTip;
-  dom.scoreActiveTitle.textContent = `${song.title}（${song.defaultBpm} BPM）`;
+  dom.scoreActiveTitle.textContent = isDefaultSpd
+    ? `${song.title}（${effBpm} BPM · 預設速度）`
+    : `${song.title}（${effBpm} BPM · ${state.speed.toFixed(1)}x）`;
   dom.scoreLiveTip.textContent = song.focusTip;
   dom.scoreProgressBadge.textContent = `0 / ${song.notes.length} 音`;
   dom.playSummary.classList.add('hidden');
@@ -1387,7 +1436,10 @@ function renderPortalSongSelect() {
     `;
     btn.addEventListener('click', () => {
       taikoAudio.playKa();
-      state.selectedSongId = s.id;
+      if (state.selectedSongId !== s.id) {
+        state.selectedSongId = s.id;
+        setPlaybackSpeed(1.0);
+      }
       renderPortalSongSelect();
     });
     dom.portalSongBanners.appendChild(btn);
@@ -1397,11 +1449,19 @@ function renderPortalSongSelect() {
   const activeSong = gradeSongs.find((s) => s.id === state.selectedSongId) || gradeSongs[0];
   if (activeSong) {
     const champ = getSongChampion(activeSong.id);
+    const baseBpm = activeSong.defaultBpm || 76;
+    const effBpm = Math.round(baseBpm * state.speed);
+    const isDefaultSpd = Math.abs(state.speed - 1.0) < 0.01;
     dom.ssDiffBadge.textContent = activeSong.difficulty || '精選樂曲';
     dom.ssTitle.textContent = activeSong.title;
     dom.ssSubtitle.textContent = activeSong.subtitle;
     dom.ssStars.textContent = SONG_STAR_MAP[activeSong.difficulty] || '★★★☆☆';
-    dom.ssBpm.textContent = `${activeSong.defaultBpm || 76} BPM · ${(activeSong.timeSig || [4, 4]).join('/')} 拍`;
+    dom.ssBpm.textContent = `${baseBpm} BPM（預設）· ${(activeSong.timeSig || [4, 4]).join('/')} 拍`;
+    if (dom.ssSpeedBpmHint) {
+      dom.ssSpeedBpmHint.textContent = isDefaultSpd
+        ? `預設原速 · ${effBpm} BPM`
+        : `${state.speed.toFixed(1)}x · ${effBpm} BPM`;
+    }
     dom.ssChampion.textContent = champ
       ? `👑 最高紀錄保持者：${champ.holderName} · ${champ.score.toLocaleString()} 分 (${champ.rank})`
       : '👑 最高紀錄：虛位以待，快來成為第一位挑戰者！';
@@ -1421,6 +1481,7 @@ function renderPortalSongSelect() {
 function showPortalSongSelectStep() {
   stopPlayback();
   stopStandaloneMetronome();
+  setPlaybackSpeed(1.0);
   state.screen = 'portal';
   state.portalStep = 'songs';
   const g = GRADES.find((x) => x.id === state.grade) || GRADES[1];
@@ -1985,7 +2046,7 @@ if (dom.btnMetroPreview) {
 dom.btnTeacherLoginSubmit.addEventListener('click', () => {
   const ok = loginTeacher(dom.teacherPassInput.value);
   if (!ok) {
-    alert('老師密碼不正確（預設密碼為 1234）');
+    alert('教師登入密碼不正確，請重新輸入。');
     return;
   }
   dom.teacherPassInput.value = '';
@@ -2085,15 +2146,20 @@ dom.btnApplyCustom.addEventListener('click', () => {
 
 dom.speedButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    state.speed = parseFloat(btn.dataset.speed) || 1.0;
-    dom.speedButtons.forEach((b) => b.classList.toggle('active', b === btn));
-    updateMetronomeUI();
-    if (standaloneMetroTimer) {
-      stopStandaloneMetronome();
-      toggleStandaloneMetronome();
-    }
+    const nextSpd = parseFloat(btn.dataset.speed) || 1.0;
+    setPlaybackSpeed(nextSpd, { restartIfPlaying: true });
   });
 });
+
+if (dom.ssSpeedButtons) {
+  dom.ssSpeedButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      taikoAudio.playKa();
+      const nextSpd = parseFloat(btn.dataset.speed) || 1.0;
+      setPlaybackSpeed(nextSpd, { restartIfPlaying: false });
+    });
+  });
+}
 
 // Keyboard shortcuts: V F D S (Left 0-3), J K L ; (Right 4-7), Space (Blow)
 const KEY_TO_HOLE = { v: 0, f: 1, d: 2, s: 3, j: 4, k: 5, l: 6, ';': 7 };
@@ -2119,6 +2185,7 @@ window.addEventListener('keyup', (e) => {
 populatePortalMascots();
 const existingStu = getActiveStudent();
 setGrade(existingStu ? existingStu.grade : 'p4');
+setPlaybackSpeed(1.0);
 refreshStudentProfileUI();
 selectNote('D4', { playSound: false });
 showPortalGradeStep();

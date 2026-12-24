@@ -191,6 +191,20 @@
           <div id="ss-champion" class="ss-champion-box">👑 最高紀錄：虛位以待</div>
           <p id="ss-focus-tip" class="ss-focus-tip"></p>
 
+          <div class="ss-speed-box">
+            <div class="ss-speed-head">
+              <span>⏱ 播放速度</span>
+              <strong id="ss-speed-bpm-hint">預設原速 (1.0x)</strong>
+            </div>
+            <div class="segmented" id="ss-speed-selector" role="group" aria-label="選歌舞台播放速度">
+              <button class="seg-btn" data-speed="0.6" type="button">0.6x</button>
+              <button class="seg-btn" data-speed="0.8" type="button">0.8x</button>
+              <button class="seg-btn active" data-speed="1.0" type="button">1.0x 預設</button>
+              <button class="seg-btn" data-speed="1.2" type="button">1.2x</button>
+              <button class="seg-btn" data-speed="1.4" type="button">1.4x</button>
+            </div>
+          </div>
+
           <div class="ss-launch-actions">
             <button id="btn-ss-demo" class="demo-btn ss-big-btn" type="button">🎧 示範吹奏</button>
             <button id="btn-ss-grade" class="grade-play-btn ss-big-btn" type="button">🎤 自己吹奏評分</button>
@@ -544,12 +558,13 @@
           </div>
 
           <div class="speed-row">
-            <span>演奏速度</span>
-            <div class="segmented" id="speed-selector">
+            <span>播放速度</span>
+            <div class="segmented" id="speed-selector" role="group" aria-label="演奏畫面播放速度">
               <button class="seg-btn" data-speed="0.6" type="button">0.6x</button>
               <button class="seg-btn" data-speed="0.8" type="button">0.8x</button>
-              <button class="seg-btn active" data-speed="1.0" type="button">1.0x</button>
+              <button class="seg-btn active" data-speed="1.0" type="button">1.0x 預設</button>
               <button class="seg-btn" data-speed="1.2" type="button">1.2x</button>
+              <button class="seg-btn" data-speed="1.4" type="button">1.4x</button>
             </div>
           </div>
         </div>
@@ -614,10 +629,10 @@
         </div>
 
         <div id="login-teacher-pane" class="role-pane hidden">
-          <p class="modal-note">教師登入後可查閱全校學生吹奏進度、分數，並自動分析學生較困難的音符及較弱曲目。（預設密碼：<code>1234</code>）</p>
+          <p class="modal-note">教師登入後可查閱全校學生吹奏進度、分數，並自動分析學生較困難的音符及較弱曲目。</p>
           <div class="modal-field">
             <label for="teacher-pass-input">教師登入密碼</label>
-            <input id="teacher-pass-input" type="password" placeholder="請輸入教師密碼（預設 1234）" />
+            <input id="teacher-pass-input" type="password" autocomplete="current-password" placeholder="請輸入教師登入密碼" />
           </div>
           <div class="modal-actions">
             <button id="btn-teacher-login-submit" class="primary-btn flex-1" type="button">登入教師戶口</button>

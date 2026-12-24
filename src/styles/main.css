@@ -3537,23 +3537,23 @@ html, body {
   box-shadow: 0 9px 0 var(--taiko-ink);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
 }
 
 .ss-diff-badge {
   align-self: flex-start;
-  padding: 4px 14px;
+  padding: 3px 13px;
   border-radius: 999px;
   background: var(--taiko-red);
   color: #fff8dc;
   border: 2.5px solid var(--taiko-ink);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 900;
 }
 
 .song-showcase-card h3 {
   margin: 0;
-  font-size: 28px;
+  font-size: 25px;
   font-weight: 900;
   color: var(--taiko-ink);
 }
@@ -3603,6 +3603,44 @@ html, body {
   line-height: 1.55;
   font-weight: 700;
   color: var(--taiko-wood);
+}
+
+.ss-speed-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: #fff9e6;
+  border: 2.5px solid var(--taiko-ink);
+}
+
+.ss-speed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--taiko-wood);
+}
+
+.ss-speed-head strong {
+  color: var(--taiko-red);
+  font-size: 12.5px;
+}
+
+#ss-speed-selector,
+#speed-selector {
+  display: flex;
+  gap: 3px;
+}
+
+#ss-speed-selector .seg-btn,
+#speed-selector .seg-btn {
+  flex: 1;
+  padding: 5px 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .ss-launch-actions {

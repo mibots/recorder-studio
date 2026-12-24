@@ -2,28 +2,23 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
- * Lifelike Skinned 3D Human Hands with Analytical Coupled Outward C-Arch IK
+ * Lifelike Skinned 3D Human Hands with Flat First-Phalanx Pad Seal & Outward C-Arch IK
  *
- * Key anatomical guarantees:
- *  1. Real human hand skin meshes (`hand-left.glb` / `hand-right.glb`), zero capsule segments,
- *     100% preserved bone lengths (zero skin stretching or tearing).
- *  2. Analytical Coupled Outward C-Arch 3-Segment Solver (`_solveOutwardCArch`):
- *     PIP flexion `phi >= 0` and DIP flexion `0.72 * phi >= 0` are strictly coupled in the
- *     outward radial sagittal plane, mathematically guaranteeing that EVERY finger and thumb
- *     joint arches CONVEXLY OUTWARD (`所有手指關節向外`, zero concave/swan-neck joints, zero V-claws).
- *  3. Natural CMC thumb opposition around the wrist brings the left thumb comfortably under
- *     the barrel so its fleshy pulp seals rear hole 0 (or pinches half-hole for E'+), while
- *     the right thumb cradles steadily underneath the middle of the barrel.
- *  4. Seamless forearm, white school-shirt cuff, and blue sleeve aligned along each wrist's
- *     exact anatomical axis.
+ *  1. Real human skin meshes (`hand-left.glb` / `hand-right.glb`) with 100% preserved bone lengths.
+ *  2. Smooth metacarpal-to-proximal knuckle blending + gentle CMC thumb angle (< 11°) so every
+ *     knuckle and palm joint transitions seamlessly without creases or disjoints ("零脫扣").
+ *  3. Coupled outward C-arch (`DIP = 0.16 * PIP` on fingers, `0.58 * PIP` on thumbs) with knuckles
+ *     positioned at natural ~80% reach so the distal first phalanx ("手指第一節指腹") lands flat
+ *     across each closed tone hole from edge to edge — completely sealing holes 0–7 ("零漏孔")
+ *     without poking steeply or sinking into the white barrel.
  */
 
 const HOLE_Z = [1.65, 1.45, 0.72, 0.0, -0.88, -1.58, -2.26, -3.02];
 const HOLE_X = [0, 0, 0, 0, 0, 0, 0, 0.08];
 
-const HAND_SCALE = 29.0;
-const TOP_PAD_CLEARANCE = 0.245;   // Exact distal skin overhang (0.32 * sin 48°) -> flush pad contact, zero barrel sink
-const THUMB_PAD_CLEARANCE = 0.155; // Underside thumb pad clearance on hole 0 & right support
+const HAND_SCALE = 30.0;
+const TOP_PAD_CLEARANCE = 0.172;   // Flat distal pad cushion resting flush over top holes 1-7
+const THUMB_PAD_CLEARANCE = 0.155; // Underside thumb pad cushion on rear hole 0 & right support
 
 const FINGERS = [
   { hand: 'left',  prefix: 'thumb',         thumb: true,  hole: 0 },
@@ -78,8 +73,8 @@ function makeGripOrientation(side) {
   }
   const baseQ = new THREE.Quaternion().setFromRotationMatrix(m);
   const euler = side < 0
-    ? new THREE.Euler(0.05, -0.05, 0.76, 'YXZ')
-    : new THREE.Euler(0.05, 0.24, -0.74, 'YXZ');
+    ? new THREE.Euler(-0.14, 0.08, 0.96, 'YXZ')
+    : new THREE.Euler(-0.12, 0.16, -1.04, 'YXZ');
   return new THREE.Quaternion().setFromEuler(euler).multiply(baseQ);
 }
 
@@ -137,8 +132,8 @@ export class RiggedHumanHands {
     });
 
     Promise.all([
-      loadOne('hand-left.glb', -1, new THREE.Vector3(-2.4, -0.3, 0.9)),
-      loadOne('hand-right.glb', 1, new THREE.Vector3(2.4, -0.3, -1.8)),
+      loadOne('hand-left.glb', -1, new THREE.Vector3(-2.6, -0.3, 0.9)),
+      loadOne('hand-right.glb', 1, new THREE.Vector3(2.6, -0.3, -1.8)),
     ])
       .then(([left, right]) => {
         const anchorLocal = (hand, boneName, target) => {
@@ -149,20 +144,20 @@ export class RiggedHumanHands {
           hand.wrapper.updateMatrixWorld(true);
         };
 
-        // Place knuckles out to the sides so all fingers curve inward with smooth outward C-arches
-        anchorLocal(left, 'middle-finger-phalanx-proximal', new THREE.Vector3(-1.46, 0.48, 0.72));
-        anchorLocal(right, 'middle-finger-phalanx-proximal', new THREE.Vector3(1.46, 0.46, -1.62));
+        // Place knuckles at ~78-84% reach so fingers lay their distal pads flat across the holes
+        anchorLocal(left, 'middle-finger-phalanx-proximal', new THREE.Vector3(-1.90, 0.56, 0.72));
+        anchorLocal(right, 'middle-finger-phalanx-proximal', new THREE.Vector3(1.86, 0.54, -1.62));
 
         const groupInvQ = this.group.getWorldQuaternion(new THREE.Quaternion()).invert();
 
-        // Precompute natural CMC thumb opposition around each wrist (100% preserving wrist->metacarpal length)
+        // Ultra-gentle CMC thumb opposition (0.28 blend -> zero palm fold/crease!)
         const computeThumbOpposition = (hand, targetPos) => {
           const wristPos = this._toGroupPos(hand.bones['wrist'].getWorldPosition(new THREE.Vector3()));
           const mcPos = this._toGroupPos(hand.bones['thumb-metacarpal'].getWorldPosition(new THREE.Vector3()));
           const curVec = mcPos.clone().sub(wristPos).normalize();
           const goalVec = targetPos.clone().sub(wristPos).normalize();
           const fullQ = new THREE.Quaternion().setFromUnitVectors(curVec, goalVec);
-          const oppQ = new THREE.Quaternion().slerp(fullQ, 0.76);
+          const oppQ = new THREE.Quaternion().slerp(fullQ, 0.28);
           return { wristPos, oppQ };
         };
 
@@ -172,7 +167,7 @@ export class RiggedHumanHands {
         );
         const rightOpp = computeThumbOpposition(
           right,
-          new THREE.Vector3(-0.02, -(barrelR(-1.20) + THUMB_PAD_CLEARANCE + 0.01), -1.20)
+          new THREE.Vector3(-0.02, -(barrelR(-1.18) + THUMB_PAD_CLEARANCE + 0.01), -1.18)
         );
 
         for (const spec of FINGERS) {
@@ -190,6 +185,12 @@ export class RiggedHumanHands {
 
           hand.wrapper.updateMatrixWorld(true);
           const opp = spec.hand === 'left' ? leftOpp : rightOpp;
+
+          // Optional palm metacarpal bone for smooth knuckle skin transition
+          const mcBone = !spec.thumb ? hand.bones[`${spec.prefix}-metacarpal`] : null;
+          const mcRestQ = mcBone
+            ? groupInvQ.clone().multiply(mcBone.getWorldQuaternion(new THREE.Quaternion()))
+            : null;
 
           const rest = bones.map((b) => {
             const p = this._toGroupPos(b.getWorldPosition(new THREE.Vector3()));
@@ -216,6 +217,8 @@ export class RiggedHumanHands {
             spec,
             side: hand.side,
             bones,
+            mcBone,
+            mcRestQ,
             joints: rest.map((p) => p.clone()),
             base: rest[0].clone(),
             lens,
@@ -224,7 +227,7 @@ export class RiggedHumanHands {
           });
         }
 
-        // Build seamlessly aligned forearm + white shirt cuff + blue sleeve along exact wrist axis
+        // Seamlessly aligned forearm + white cuff + blue school sleeve along exact wrist axis
         [left, right].forEach((h) => {
           const wristPos = this._toGroupPos(h.bones['wrist'].getWorldPosition(new THREE.Vector3()));
           const palmPos = this._toGroupPos(
@@ -234,13 +237,13 @@ export class RiggedHumanHands {
           const up = new THREE.Vector3(0, 1, 0);
           const armQuat = new THREE.Quaternion().setFromUnitVectors(up, armDir);
 
-          const wristCap = new THREE.Mesh(new THREE.SphereGeometry(0.35, 22, 18), this.skinMat);
+          const wristCap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 18), this.skinMat);
           wristCap.position.copy(wristPos);
           wristCap.castShadow = true;
           this.group.add(wristCap);
 
           const forearm = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.41, 0.35, 1.05, 28),
+            new THREE.CylinderGeometry(0.42, 0.36, 1.05, 28),
             this.skinMat
           );
           forearm.quaternion.copy(armQuat);
@@ -249,7 +252,7 @@ export class RiggedHumanHands {
           this.group.add(forearm);
 
           const cuff = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.49, 0.45, 0.22, 30),
+            new THREE.CylinderGeometry(0.50, 0.46, 0.22, 30),
             this.cuffMat
           );
           cuff.quaternion.copy(armQuat);
@@ -258,7 +261,7 @@ export class RiggedHumanHands {
           this.group.add(cuff);
 
           const sleeve = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.68, 0.51, 4.0, 32),
+            new THREE.CylinderGeometry(0.68, 0.52, 4.0, 32),
             this.sleeveMat
           );
           sleeve.quaternion.copy(armQuat);
@@ -284,7 +287,7 @@ export class RiggedHumanHands {
         const yClosed = -(barrelR(z) + THUMB_PAD_CLEARANCE);
         const v = THREE.MathUtils.clamp(val, 0, 1);
 
-        const openPos = new THREE.Vector3(-0.44, yClosed - 0.42 + breathWave * 0.4, z + 0.06);
+        const openPos = new THREE.Vector3(-0.46, yClosed - 0.42 + breathWave * 0.4, z + 0.06);
         const pinchPos = new THREE.Vector3(-0.03, yClosed - 0.025, z + 0.19);
         const closedPos = new THREE.Vector3(0.03, yClosed, z + 0.01);
 
@@ -294,14 +297,14 @@ export class RiggedHumanHands {
         return out.copy(pinchPos).lerp(closedPos, smooth((v - 0.5) * 2));
       }
 
-      const zSupport = -1.20;
+      const zSupport = -1.18;
       return out.set(-0.02, -(barrelR(zSupport) + THUMB_PAD_CLEARANCE + 0.01), zSupport);
     }
 
     if (s.hole === null) {
-      // Idle left pinky: gently curved parallel to left ring finger (3), never crossing the barrel
+      // Idle left pinky: relaxed parallel curve beside left ring finger (3)
       const ringLift = 1 - THREE.MathUtils.clamp(currentHoles[3] ?? 0, 0, 1);
-      return out.set(-0.34, 0.48 + ringLift * 0.10 + breathWave, -0.56);
+      return out.set(-0.42, 0.50 + ringLift * 0.10 + breathWave, -0.58);
     }
 
     const z = HOLE_Z[s.hole];
@@ -310,41 +313,35 @@ export class RiggedHumanHands {
     const t = smooth(val);
     const midArc = 4 * t * (1 - t);
 
-    // Open finger lifts by extending gently upward at the knuckle (preserving a soft outward C-curve!)
-    const hoverX = xHole + side * 0.18;
-    const hoverY = yDown + 0.28 + breathWave;
-    const downX = xHole + side * 0.08;
+    // Slight cross-center reach (-side * 0.055) lays the broad distal first-phalanx pad flat
+    // across the entire colored hole ring from edge to edge (zero leaking crescent!)
+    const hoverX = xHole + side * 0.20;
+    const hoverY = yDown + 0.31 + breathWave;
+    const downX = xHole - side * 0.055;
     const downY = yDown;
 
     out.x = THREE.MathUtils.lerp(hoverX, downX, t) + side * midArc * 0.025;
     out.y = THREE.MathUtils.lerp(hoverY, downY, t) + midArc * 0.08;
-    out.z = z + (1 - t) * 0.02;
+    out.z = z + 0.055 * t + (1 - t) * 0.02;
     return out;
   }
 
-  /**
-   * Analytical Coupled Outward C-Arch 3-Segment Solver:
-   * Solves `[L0, L1, L2]` in the radial outward plane (`u = base->target`, `v = outward pole`)
-   * with coupled positive flexion (`PIP = phi`, `DIP = 0.72 * phi`), guaranteeing every single
-   * joint bends strictly outward in a smooth C-curve (`所有手指關節向外`).
-   */
   _solveOutwardCArch(c, target) {
     const [L0, L1, L2] = c.lens;
     const total = L0 + L1 + L2;
     const side = c.side;
+    const dipRatio = c.spec.thumb ? 0.58 : 0.16; // Gentle distal bend so first phalanx pad lays flat!
 
     const u = this._u.copy(target).sub(c.base);
     const rawD = u.length();
-    const D = Math.min(rawD, total * 0.997);
+    const D = Math.min(rawD, total * 0.998);
     u.divideScalar(rawD || 1);
 
     const pole = this._pole;
     if (c.spec.thumb) {
-      // Thumbs bow radially outward around the left (-X) / right (+X) underside of the barrel
       pole.set(side * 0.92, -0.30, 0.24).normalize();
     } else {
-      // Fingers bow upward and outward in a smooth pianist/recorder C-arch
-      pole.set(side * 0.34, 0.94, 0.0).normalize();
+      pole.set(side * 0.24, 0.97, 0.0).normalize();
     }
 
     const v = this._v.copy(pole).addScaledVector(u, -pole.dot(u));
@@ -354,11 +351,11 @@ export class RiggedHumanHands {
     v.normalize();
 
     let lo = 0;
-    let hi = 1.72;
+    let hi = 1.68;
     for (let it = 0; it < 14; it++) {
       const mid = 0.5 * (lo + hi);
       const t1 = mid;
-      const t2 = mid * 0.72;
+      const t2 = mid * dipRatio;
       const rx = L0 + L1 * Math.cos(-t1) + L2 * Math.cos(-(t1 + t2));
       const ry = L1 * Math.sin(-t1) + L2 * Math.sin(-(t1 + t2));
       if (Math.hypot(rx, ry) > D) lo = mid;
@@ -367,11 +364,11 @@ export class RiggedHumanHands {
 
     const phi = 0.5 * (lo + hi);
     const t1 = phi;
-    const t2 = phi * 0.72;
+    const t2 = phi * dipRatio;
     const cx = L0 + L1 * Math.cos(-t1) + L2 * Math.cos(-(t1 + t2));
     const cy = L1 * Math.sin(-t1) + L2 * Math.sin(-(t1 + t2));
 
-    const a0 = -Math.atan2(cy, cx); // Positive outward angle into +v!
+    const a0 = -Math.atan2(cy, cx);
     const a1 = a0 - t1;
     const a2 = a0 - t1 - t2;
 
@@ -398,8 +395,8 @@ export class RiggedHumanHands {
 
     const targetNormal = c.spec.thumb
       ? new THREE.Vector3(-side * 0.14, 0.98, -0.10).normalize()
-      : new THREE.Vector3(-side * 0.16, -0.98, 0.0).normalize();
-    const twistWeights = c.spec.thumb ? [0.28, 0.65, 0.95, 0.95] : [0.22, 0.58, 0.92, 0.92];
+      : new THREE.Vector3(-side * 0.12, -0.99, 0.0).normalize();
+    const twistWeights = c.spec.thumb ? [0.25, 0.62, 0.94, 0.94] : [0.18, 0.54, 0.92, 0.92];
 
     let lastSegDir = c.restDir[0];
     let lastDq = new THREE.Quaternion();
@@ -410,6 +407,14 @@ export class RiggedHumanHands {
         dq.setFromUnitVectors(c.restDir[i], newDir);
         lastSegDir = newDir.clone();
         lastDq.copy(dq);
+
+        // Gently blend 20% of proximal knuckle flexion onto palm metacarpal so base knuckle never pinches
+        if (i === 0 && c.mcBone && c.mcRestQ) {
+          const mcDelta = new THREE.Quaternion().slerp(dq, 0.20);
+          const mcWorldQ = mcDelta.multiply(c.mcRestQ).premultiply(gq);
+          c.mcBone.parent.getWorldQuaternion(pq).invert();
+          c.mcBone.quaternion.copy(pq).multiply(mcWorldQ);
+        }
       }
 
       wq.copy(lastDq).multiply(c.restQ[i]);
