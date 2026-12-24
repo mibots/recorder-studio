@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>小學牧人笛互動平台 (P3–P6) · 3D 第一視角指法 × 太鼓實時演奏評分</title>
-  <meta name="description" content="專為香港小學三至六年級音樂課設計的第一視角高音牧人笛互動平台：真實骨骼 3D 雙手指法動畫、太鼓達人式實時演奏遊戲、出版級 VexFlow 五線譜與麥克風音準入拍評分。" />
+  <title>小學牧童笛互動平台 (P3–P6) · 3D 第一視角指法 × 太鼓實時演奏評分</title>
+  <meta name="description" content="專為香港小學三至六年級音樂課設計的第一視角高音牧童笛互動平台：真實骨骼 3D 雙手指法動畫、太鼓達人式實時演奏遊戲、出版級 VexFlow 五線譜與麥克風音準入拍評分。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23162a21'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23fde68a'>♪</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,14 +12,127 @@
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Left Stage: 3D First-Person Viewport + PiP + Live Taiko / Score & Pitch/Rhythm Analyzer -->
+  <!-- =========================================================
+       LIVELY PRIMARY-SCHOOL LANDING PORTAL (Step 1: Grade -> Step 2: 3 Modes)
+       ========================================================= -->
+  <div id="portal-screen" class="portal-screen">
+    <div class="portal-bg-notes" aria-hidden="true">
+      <span class="float-note n1">♪</span>
+      <span class="float-note n2">♫</span>
+      <span class="float-note n3">♩</span>
+      <span class="float-note n4">♬</span>
+      <span class="float-note n5">♪</span>
+    </div>
+
+    <header class="portal-topbar">
+      <div class="portal-logo">
+        <span class="portal-logo-icon">🎵</span>
+        <div>
+          <strong>小學牧童笛音樂樂園</strong>
+          <span>P3 – P6 第一視角 3D 指法 × 太鼓實時演奏平台</span>
+        </div>
+      </div>
+      <div class="portal-top-actions">
+        <button id="btn-portal-teacher" class="portal-chip teacher-chip hidden" type="button">📊 老師數據後台</button>
+        <button id="btn-portal-lb" class="portal-chip lb-portal-chip" type="button">🏆 全級排行榜</button>
+        <button id="btn-portal-login" class="portal-chip login-portal-chip" type="button">👤 登入戶口</button>
+      </div>
+    </header>
+
+    <!-- STEP 1: PICK YOUR GRADE -->
+    <section id="portal-step-grade" class="portal-stage">
+      <div class="portal-hero-copy">
+        <span class="portal-kicker">✨ 歡迎各位小音樂家！免登入都可以直接入場吹笛</span>
+        <h2>請先揀選你嘅年級</h2>
+        <p>揀好年級後，即可進入「學指法」、「考考我」或「跟著吹（太鼓＋五線譜）」！</p>
+      </div>
+
+      <div class="grade-cards-grid">
+        <button class="grade-adv-card p3-card" data-portal-grade="p3" type="button">
+          <div class="adv-mascot" data-mascot="bunny"></div>
+          <span class="adv-badge">入門樂園</span>
+          <h3>小三 P3</h3>
+          <p>左手 B · A · G 基礎與輕柔運舌</p>
+          <span class="adv-cta">進入小三 →</span>
+        </button>
+
+        <button class="grade-adv-card p4-card featured" data-portal-grade="p4" type="button">
+          <span class="featured-ribbon">★ 現正重點實測</span>
+          <div class="adv-mascot" data-mascot="bear"></div>
+          <span class="adv-badge">樂樂熊樂團</span>
+          <h3>小四 P4</h3>
+          <p>低音 D · E、高音 E' 半孔、《Amazing Grace》、《父母恩》</p>
+          <span class="adv-cta">進入小四 →</span>
+        </button>
+
+        <button class="grade-adv-card p5-card" data-portal-grade="p5" type="button">
+          <div class="adv-mascot" data-mascot="cat"></div>
+          <span class="adv-badge">音音貓舞台</span>
+          <h3>小五 P5</h3>
+          <p>變化音 F♯ · B♭ 與高音延伸曲目</p>
+          <span class="adv-cta">進入小五 →</span>
+        </button>
+
+        <button class="grade-adv-card p6-card" data-portal-grade="p6" type="button">
+          <div class="adv-mascot" data-mascot="fox"></div>
+          <span class="adv-badge">奏奏狐交響團</span>
+          <h3>小六 P6</h3>
+          <p>全音域合奏與高階挑戰名曲</p>
+          <span class="adv-cta">進入小六 →</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: PICK ONE OF THE 3 SECTIONS -->
+    <section id="portal-step-mode" class="portal-stage hidden">
+      <div class="hub-top-row">
+        <button id="btn-hub-back" class="portal-back-btn" type="button">← 返回揀選年級</button>
+        <div class="hub-greeting">
+          <span id="hub-mascot" class="hub-mascot"></span>
+          <div>
+            <h2 id="hub-grade-title">小四 P4 音樂互動室</h2>
+            <p id="hub-grade-sub">揀選你想練習嘅部分，隨時開始！</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mode-cards-grid">
+        <button class="mode-adv-card m-learn" data-portal-mode="learn" type="button">
+          <span class="mode-emoji">🖐</span>
+          <h3>學指法</h3>
+          <p>3D 第一視角真實雙手逐隻手指示範，附背面 0 號拇指半孔視角，一按即響！</p>
+          <span class="mode-go">開始學指法 →</span>
+        </button>
+
+        <button class="mode-adv-card m-quiz" data-portal-mode="quiz" type="button">
+          <span class="mode-emoji">🎯</span>
+          <h3>考考我</h3>
+          <p>趣味隨機音符大挑戰！可以用鍵盤／點擊按指，或者直接吹牧童笛由麥克風判定！</p>
+          <span class="mode-go">挑戰考考我 →</span>
+        </button>
+
+        <button class="mode-adv-card m-play" data-portal-mode="play" type="button">
+          <span class="mode-emoji">🥁</span>
+          <h3>跟著吹</h3>
+          <p>五線譜＋太鼓達人實時遊戲同步顯示！自由揀「示範吹奏」或「自己吹奏評分」升級！</p>
+          <span class="mode-go">開始跟著吹 →</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- =========================================================
+       MAIN INTERACTIVE RECORDER STUDIO
+       ========================================================= -->
+  <div id="studio-shell" class="app-shell hidden">
+    <!-- Left Stage: 3D First-Person Viewport + PiP + Simultaneous Staff & Taiko Lane -->
     <main class="stage-pane">
       <header class="stage-topbar">
         <div class="brand">
+          <button id="btn-go-home" class="home-icon-btn" type="button" title="返回年級／主頁">🏠</button>
           <span class="mascot-avatar-sm" id="brand-mascot" aria-hidden="true"></span>
           <div>
-            <h1>小學牧人笛互動平台</h1>
+            <h1>小學牧童笛互動平台</h1>
             <p class="brand-sub" id="grade-subtitle">小四 P4 · 低音 D · E、高音 E' 半孔與圓滑線</p>
           </div>
         </div>
@@ -30,22 +143,23 @@
           <button class="grade-pill" data-grade="p6" type="button">小六</button>
         </div>
         <div class="stage-actions">
-          <button id="btn-leaderboard" class="chip-btn lb-chip" type="button" title="查看全級牧人笛排行榜">🏆 全級榜</button>
-          <button id="btn-student-profile" class="chip-btn profile-chip" type="button" title="可選登入以儲存吹笛紀錄，亦可免登入直接吹奏">
+          <button id="btn-teacher-dash" class="chip-btn teacher-dash-chip hidden" type="button" title="老師數據分析後台">📊 老師後台</button>
+          <button id="btn-leaderboard" class="chip-btn lb-chip" type="button" title="查看全級牧童笛排行榜">🏆 全級榜</button>
+          <button id="btn-student-profile" class="chip-btn profile-chip" type="button" title="選擇登入學校戶口或免登入">
             <span id="profile-chip-text">👤 登入 / 紀錄</span>
           </button>
           <button id="btn-mic-quick" class="chip-btn mic-primary" type="button" title="開啟或關閉麥克風即時偵測吹音">
             <span class="mic-dot" id="mic-dot"></span>
             <span id="mic-btn-label">即時吹音</span>
           </button>
-          <button id="btn-mic-follow" class="chip-btn active" type="button" title="吹奏牧人笛時自動同步顯示 3D 指法">連動：開</button>
+          <button id="btn-mic-follow" class="chip-btn active" type="button" title="吹奏牧童笛時自動同步顯示 3D 指法">連動：開</button>
           <button id="btn-reset-view" class="chip-btn" type="button">歸位</button>
           <button id="btn-mute" class="chip-btn" type="button">聲：開</button>
         </div>
       </header>
 
       <!-- 3D Viewport Container -->
-      <section class="viewport-wrap" aria-label="3D 第一視角牧人笛畫面">
+      <section class="viewport-wrap" aria-label="3D 第一視角牧童笛畫面">
         <canvas id="recorder-canvas"></canvas>
 
         <!-- Real-Time Blown Note Detection HUD -->
@@ -152,27 +266,24 @@
           </div>
         </div>
 
-        <!-- Taiko Rhythm Game Lane & VexFlow Score Drawer (visible in Play-Along mode) -->
+        <!-- Dual Simultaneous Display: Top = VexFlow Engraved Staff, Bottom = Taiko Rhythm Lane -->
         <div id="score-drawer" class="score-drawer hidden">
           <div class="score-meta-bar">
-            <div class="view-mode-pills" role="group" aria-label="演奏畫面切換">
-              <button id="btn-view-taiko" class="view-pill active" type="button">🥁 太鼓實時遊戲</button>
-              <button id="btn-view-staff" class="view-pill" type="button">🎼 五線譜模式</button>
-            </div>
+            <span class="dual-mode-badge">🎼 五線譜 ＋ 🥁 太鼓實時同步</span>
             <span id="score-active-title" class="score-title">Amazing Grace</span>
             <span id="score-live-tip" class="score-live-tip">留意領袖點笛數拍，準備吸氣後吹奏</span>
             <span id="score-progress-badge" class="score-progress">0 / 0 音</span>
           </div>
+          <div id="score-scroll-container" class="score-scroll-container dual-staff-box"></div>
           <div id="taiko-lane-wrap" class="taiko-lane-wrap">
             <canvas id="taiko-canvas"></canvas>
           </div>
-          <div id="score-scroll-container" class="score-scroll-container hidden"></div>
         </div>
       </section>
     </main>
 
     <!-- Right Control Sidebar -->
-    <aside class="control-pane" aria-label="牧人笛控制面板">
+    <aside class="control-pane" aria-label="牧童笛控制面板">
       <!-- Mode Tabs -->
       <nav class="mode-tabs" role="tablist">
         <button class="mode-tab active" data-mode="learn" role="tab" aria-selected="true" id="tab-learn">學指法</button>
@@ -367,62 +478,72 @@
     </aside>
   </div>
 
-  <!-- Optional Student Login & Practice History Modal (Guests can skip and play freely!) -->
+  <!-- School Roster Login & Student History Modal (NO student self-registration!) -->
   <div id="student-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="modal-title">🎵 同學吹笛戶口與升級紀錄</h2>
+        <h2 id="modal-title">🎵 學校戶口登入與吹笛紀錄</h2>
         <button id="btn-modal-close" class="modal-close" type="button" aria-label="關閉">✕</button>
       </div>
 
-      <!-- Logged-out View: Optional Login / Pick Mascot -->
+      <!-- Logged-out View: Choose Student Roster Login OR Teacher Login OR Skip -->
       <div id="modal-login-view" class="modal-body">
-        <p class="modal-note">✨ <strong>唔登入都可以直接吹奏所有樂譜！</strong>如果同學想累積經驗值（EXP）升級並登上<strong>全級排行榜</strong>，揀選年級、公仔同輸入姓名即可開始：</p>
-
-        <div class="modal-field">
-          <label for="stu-grade-select">年級</label>
-          <select id="stu-grade-select">
-            <option value="p3">小三 (P3)</option>
-            <option value="p4" selected>小四 (P4)</option>
-            <option value="p5">小五 (P5)</option>
-            <option value="p6">小六 (P6)</option>
-          </select>
+        <div class="login-role-tabs" role="tablist">
+          <button id="btn-role-student" class="lb-tab active" type="button">🎓 學生戶口登入</button>
+          <button id="btn-role-teacher" class="lb-tab" type="button">👩‍🏫 老師戶口登入</button>
         </div>
 
-        <div class="modal-field">
-          <label for="stu-name-input">班別及姓名（例：4A 陳小明）</label>
-          <input id="stu-name-input" type="text" placeholder="輸入班別與姓名" maxlength="24" />
+        <!-- Student Roster Login (No self-register!) -->
+        <div id="login-student-pane" class="role-pane">
+          <p class="modal-note">✨ <strong>學生戶口由老師統一派發</strong>（無需自行開戶）。你可以選擇自己嘅班別戶口登入記錄成績，或按「免登入直接吹奏」：</p>
+
+          <div class="modal-field">
+            <label for="stu-grade-select">篩選年級</label>
+            <select id="stu-grade-select">
+              <option value="p3">小三 (P3)</option>
+              <option value="p4" selected>小四 (P4)</option>
+              <option value="p5">小五 (P5)</option>
+              <option value="p6">小六 (P6)</option>
+            </select>
+          </div>
+
+          <div class="modal-field">
+            <label for="stu-roster-select">選擇你的學校戶口</label>
+            <select id="stu-roster-select"></select>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-stu-login-submit" class="primary-btn flex-1" type="button">登入學生戶口</button>
+            <button id="btn-stu-guest" class="secondary-btn dark-outline" type="button">免登入直接吹奏</button>
+          </div>
         </div>
 
-        <div class="modal-field">
-          <label>選擇你的音樂公仔</label>
-          <div id="mascot-picker" class="mascot-picker"></div>
-        </div>
-
-        <div id="quick-profiles-wrap" class="quick-profiles-wrap hidden">
-          <span class="quick-label">或快速切換本機已有同學：</span>
-          <div id="quick-profiles-list" class="quick-profiles-list"></div>
-        </div>
-
-        <div class="modal-actions">
-          <button id="btn-stu-login-submit" class="primary-btn flex-1" type="button">登入並開始升級！</button>
-          <button id="btn-stu-guest" class="secondary-btn dark-outline" type="button">免登入直接吹奏</button>
+        <!-- Teacher Login -->
+        <div id="login-teacher-pane" class="role-pane hidden">
+          <p class="modal-note">👩‍🏫 老師登入後可進入 <strong>📊 老師數據分析後台</strong>，查閱全部學生進度、分數，並自動分析學生最困難嘅音符同較弱樂曲。（預設密碼：<code>1234</code>）</p>
+          <div class="modal-field">
+            <label for="teacher-pass-input">老師登入密碼</label>
+            <input id="teacher-pass-input" type="password" placeholder="輸入老師密碼（預設 1234）" />
+          </div>
+          <div class="modal-actions">
+            <button id="btn-teacher-login-submit" class="primary-btn flex-1" type="button">登入老師戶口並查看數據</button>
+          </div>
         </div>
       </div>
 
-      <!-- Logged-in View: Level Progress & Practice History Log -->
+      <!-- Logged-in Student View: Level Progress & Practice History Log -->
       <div id="modal-history-view" class="modal-body hidden">
         <div class="profile-banner">
           <div id="hist-mascot" class="mascot-avatar-lg"></div>
           <div class="profile-banner-info">
-            <strong id="hist-name">4A 陳小明</strong>
+            <strong id="hist-name">4A 張凱晴</strong>
             <span id="hist-grade-badge">小四 P4 · Lv.1 牧笛新手</span>
             <div class="xp-bar-wrap">
               <div class="xp-bar-track"><div id="hist-xp-fill" class="xp-bar-fill" style="width:0%"></div></div>
               <span id="hist-xp-text" class="xp-bar-text">0 EXP</span>
             </div>
           </div>
-          <button id="btn-stu-logout" class="secondary-btn dark-outline" type="button">切換</button>
+          <button id="btn-stu-logout" class="secondary-btn dark-outline" type="button">登出</button>
         </div>
 
         <div id="hist-records-list" class="hist-records-list"></div>
@@ -430,11 +551,11 @@
     </div>
   </div>
 
-  <!-- Full-Grade Leaderboard Modal (全級排行榜) -->
+  <!-- Full-Grade Leaderboard Modal (Real Recorded Data Only — Zero Fake Data!) -->
   <div id="leaderboard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lb-title">
     <div class="modal-card lb-card">
       <div class="modal-head">
-        <h2 id="lb-title">🏆 全級牧人笛排行榜</h2>
+        <h2 id="lb-title">🏆 全級牧童笛排行榜（真實紀錄）</h2>
         <button id="btn-lb-close" class="modal-close" type="button" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body">
@@ -446,6 +567,63 @@
         </div>
         <div id="lb-podium" class="lb-podium"></div>
         <div id="lb-list" class="lb-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher Analytics Dashboard Modal (老師數據分析後台) -->
+  <div id="teacher-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="teacher-dash-title">
+    <div class="modal-card teacher-dash-card">
+      <div class="modal-head">
+        <h2 id="teacher-dash-title">📊 老師數據分析後台 · 全校吹笛進度與弱項診斷</h2>
+        <button id="btn-teacher-close" class="modal-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="teacher-toolbar">
+          <div class="lb-grade-tabs" style="flex:1;">
+            <button class="lb-tab active" data-td-grade="all" type="button">全部年級</button>
+            <button class="lb-tab" data-td-grade="p3" type="button">小三</button>
+            <button class="lb-tab" data-td-grade="p4" type="button">小四</button>
+            <button class="lb-tab" data-td-grade="p5" type="button">小五</button>
+            <button class="lb-tab" data-td-grade="p6" type="button">小六</button>
+          </div>
+          <button id="btn-export-csv" class="secondary-btn dark-outline" type="button">⬇ 匯出 CSV</button>
+          <button id="btn-teacher-logout" class="nf-del-btn" style="color:#e11d48; border-color:#fda4af;" type="button">登出老師</button>
+        </div>
+
+        <div class="td-kpi-row" id="td-kpi-row"></div>
+
+        <div class="td-analytics-grid">
+          <div class="td-panel">
+            <h3>🔴 學生最困難音符分析</h3>
+            <div id="td-notes-list" class="td-bars-list"></div>
+          </div>
+          <div class="td-panel">
+            <h3>📉 較弱樂曲表現分析</h3>
+            <div id="td-songs-list" class="td-bars-list"></div>
+          </div>
+        </div>
+
+        <div class="td-panel">
+          <h3>📋 學生吹笛進度與分數總表</h3>
+          <div class="td-table-wrap">
+            <table class="td-table">
+              <thead>
+                <tr>
+                  <th>編號</th>
+                  <th>班別姓名</th>
+                  <th>等級</th>
+                  <th>練習次數</th>
+                  <th>平均音準</th>
+                  <th>總分</th>
+                  <th>較弱音符</th>
+                  <th>最近練習</th>
+                </tr>
+              </thead>
+              <tbody id="td-student-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>

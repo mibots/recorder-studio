@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "小四牧人笛互動學習網：3D 第一視角指法模擬 × 即時麥克風音準與入拍分析",
+  "description": "小四牧童笛互動學習網：3D 第一視角指法模擬 × 即時麥克風音準與入拍分析",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

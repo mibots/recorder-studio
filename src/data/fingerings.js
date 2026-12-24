@@ -1,5 +1,5 @@
 /**
- * Soprano Recorder (高音牧人笛) Fingering Table
+ * Soprano Recorder (高音牧童笛) Fingering Table
  *
  * Written pitch vs Sounding pitch:
  * A soprano recorder is a transposing instrument that sounds ONE OCTAVE HIGHER than written.

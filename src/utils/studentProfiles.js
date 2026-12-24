@@ -1,14 +1,17 @@
+import { SCHOOL_ROSTER, TEACHER_ACCOUNT } from '../data/schoolRoster.js';
+import { NOTE_BY_ID } from '../data/fingerings.js';
+
 /**
- * Student Profiles, XP Leveling System, Per-Song Best Records,
- * Full-Grade Leaderboard (P3–P6), & Cute Primary-School SVG Mascots
+ * School Roster Login, Real-Data-Only Full-Grade Leaderboard,
+ * XP Leveling System, Per-Note Difficulty Tracking, & Teacher Analytics Engine
  *
- * - Students can play ALL songs immediately as Guests (zero login required).
- * - Logged-in students earn XP & Stars from graded performances, level up through
- *   primary-school recorder titles, and climb their Grade's Leaderboard!
+ * - NO student self-registration (students log in strictly from SCHOOL_ROSTER, or play as Guest).
+ * - ZERO fake leaderboard data: only real recorded attempts appear on the leaderboard.
+ * - Tracks per-note accuracy (`noteStats`) & per-song scores for Teacher Analytics Dashboard!
  */
 
-const PROFILES_KEY = 'recorder_studio_students_v1';
-const ACTIVE_KEY = 'recorder_studio_active_student_v1';
+const DATA_KEY = 'recorder_studio_school_data_v2';
+const SESSION_KEY = 'recorder_studio_session_v2';
 
 export const LEVEL_TABLE = [
   { level: 1, minXp: 0,    title: '牧笛新手',   badge: '🌱' },
@@ -18,6 +21,53 @@ export const LEVEL_TABLE = [
   { level: 5, minXp: 800,  title: '牧笛大師',   badge: '👑' },
   { level: 6, minXp: 1200, title: '傳奇演奏家', badge: '🏆' },
 ];
+
+export const MASCOTS = [
+  {
+    id: 'bunny',
+    name: '笛笛兔',
+    gradeDefault: 'p3',
+    svg: `<svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="30" fill="#fce7f3"/><ellipse cx="23" cy="17" rx="5.5" ry="12" fill="#fff" stroke="#f472b6" stroke-width="2"/><ellipse cx="41" cy="17" rx="5.5" ry="12" fill="#fff" stroke="#f472b6" stroke-width="2"/><ellipse cx="23" cy="18" rx="2.5" ry="7" fill="#fbcfe8"/><ellipse cx="41" cy="18" rx="2.5" ry="7" fill="#fbcfe8"/><circle cx="32" cy="37" r="15" fill="#fff" stroke="#f472b6" stroke-width="2"/><circle cx="26.5" cy="35" r="2.3" fill="#1e293b"/><circle cx="37.5" cy="35" r="2.3" fill="#1e293b"/><circle cx="22.5" cy="39" r="2.6" fill="#fbcfe8"/><circle cx="41.5" cy="39" r="2.6" fill="#fbcfe8"/><path d="M29 40 Q32 43 35 40" fill="none" stroke="#ec4899" stroke-width="2" stroke-linecap="round"/><text x="48" y="20" font-size="12" fill="#ec4899">♪</text></svg>`,
+  },
+  {
+    id: 'bear',
+    name: '樂樂熊',
+    gradeDefault: 'p4',
+    svg: `<svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="30" fill="#fef3c7"/><circle cx="19" cy="21" r="7" fill="#d97706"/><circle cx="45" cy="21" r="7" fill="#d97706"/><circle cx="19" cy="21" r="3.5" fill="#fde68a"/><circle cx="45" cy="21" r="3.5" fill="#fde68a"/><circle cx="32" cy="35" r="16" fill="#e59a3a"/><ellipse cx="32" cy="40" rx="7" ry="5.5" fill="#fef3c7"/><circle cx="26" cy="33" r="2.3" fill="#1e293b"/><circle cx="38" cy="33" r="2.3" fill="#1e293b"/><circle cx="32" cy="38" r="2.4" fill="#78350f"/><path d="M29 42 Q32 45 35 42" fill="none" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/><text x="48" y="18" font-size="12" fill="#d97706">♫</text></svg>`,
+  },
+  {
+    id: 'cat',
+    name: '音音貓',
+    gradeDefault: 'p5',
+    svg: `<svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="30" fill="#e0f2fe"/><polygon points="17,29 20,14 30,23" fill="#fb923c"/><polygon points="47,29 44,14 34,23" fill="#fb923c"/><circle cx="32" cy="36" r="15" fill="#fdba74"/><circle cx="26.5" cy="34" r="2.3" fill="#1e293b"/><circle cx="37.5" cy="34" r="2.3" fill="#1e293b"/><polygon points="30,38 34,38 32,40.5" fill="#e11d48"/><path d="M28 42 Q32 45 36 42" fill="none" stroke="#9a3412" stroke-width="1.8" stroke-linecap="round"/><line x1="15" y1="36" x2="22" y2="37" stroke="#9a3412" stroke-width="1.4"/><line x1="42" y1="37" x2="49" y2="36" stroke="#9a3412" stroke-width="1.4"/><text x="48" y="19" font-size="12" fill="#0284c7">♪</text></svg>`,
+  },
+  {
+    id: 'fox',
+    name: '奏奏狐',
+    gradeDefault: 'p6',
+    svg: `<svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="30" fill="#ede9fe"/><polygon points="16,28 19,12 31,23" fill="#ea580c"/><polygon points="48,28 45,12 33,23" fill="#ea580c"/><ellipse cx="32" cy="36" rx="16" ry="14" fill="#f97316"/><path d="M17 37 Q24 47 32 47 Q40 47 47 37 Q40 34 32 41 Q24 34 17 37 Z" fill="#fff7ed"/><circle cx="26" cy="33" r="2.2" fill="#1e293b"/><circle cx="38" cy="33" r="2.2" fill="#1e293b"/><circle cx="32" cy="40" r="2.3" fill="#1e293b"/><text x="48" y="19" font-size="12" fill="#7c3aed">♫</text></svg>`,
+  },
+  {
+    id: 'bird',
+    name: '吹笛小鳥',
+    gradeDefault: 'p4',
+    svg: `<svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="30" fill="#dcfce7"/><circle cx="32" cy="35" r="15" fill="#facc15"/><ellipse cx="22" cy="38" rx="6" ry="9" fill="#f59e0b" transform="rotate(15 22 38)"/><ellipse cx="42" cy="38" rx="6" ry="9" fill="#f59e0b" transform="rotate(-15 42 38)"/><circle cx="27" cy="32" r="2.3" fill="#1e293b"/><circle cx="37" cy="32" r="2.3" fill="#1e293b"/><polygon points="29,36 35,36 32,41" fill="#ea580c"/><text x="47" y="19" font-size="12" fill="#16a34a">♪</text></svg>`,
+  },
+  {
+    id: 'panda',
+    name: '節拍熊貓',
+    gradeDefault: 'p3',
+    svg: `<svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="30" fill="#f1f5f9"/><circle cx="19" cy="21" r="6.5" fill="#1e293b"/><circle cx="45" cy="21" r="6.5" fill="#1e293b"/><circle cx="32" cy="35" r="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><ellipse cx="25.5" cy="34" rx="4.5" ry="5.2" fill="#1e293b" transform="rotate(-14 25.5 34)"/><ellipse cx="38.5" cy="34" rx="4.5" ry="5.2" fill="#1e293b" transform="rotate(14 38.5 34)"/><circle cx="26" cy="33" r="1.4" fill="#fff"/><circle cx="38" cy="33" r="1.4" fill="#fff"/><ellipse cx="32" cy="39" rx="2.6" ry="1.8" fill="#1e293b"/><path d="M29 42 Q32 45 35 42" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  },
+];
+
+export function getMascotById(id) {
+  return MASCOTS.find((m) => m.id === id) || MASCOTS[1];
+}
+
+export function getGradeMascot(gradeId) {
+  return MASCOTS.find((m) => m.gradeDefault === gradeId) || MASCOTS[1];
+}
 
 export function getLevelInfo(xp = 0) {
   let cur = LEVEL_TABLE[0];
@@ -36,7 +86,6 @@ export function getLevelInfo(xp = 0) {
     title: cur.title,
     badge: cur.badge,
     xp,
-    nextLevelXp: next ? next.minXp : cur.minXp,
     xpToNext: next ? Math.max(0, next.minXp - xp) : 0,
     pct,
   };
@@ -44,190 +93,135 @@ export function getLevelInfo(xp = 0) {
 
 export function computeEarnedXp(rank, pitchPct = 0, maxCombo = 0) {
   const base = rank === 'S' ? 160 : rank === 'A' ? 115 : rank === 'B' ? 75 : 40;
-  const bonus = Math.round(pitchPct * 0.3) + Math.min(30, maxCombo * 2);
-  return base + bonus;
+  return base + Math.round(pitchPct * 0.3) + Math.min(30, maxCombo * 2);
 }
 
-export const MASCOTS = [
-  {
-    id: 'bunny',
-    name: '笛笛兔',
-    gradeDefault: 'p3',
-    bg: '#fce7f3',
-    accent: '#ec4899',
-    svg: `<svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#fce7f3"/><ellipse cx="23" cy="17" rx="5.5" ry="12" fill="#fff" stroke="#f472b6" stroke-width="2"/><ellipse cx="41" cy="17" rx="5.5" ry="12" fill="#fff" stroke="#f472b6" stroke-width="2"/><ellipse cx="23" cy="18" rx="2.5" ry="7" fill="#fbcfe8"/><ellipse cx="41" cy="18" rx="2.5" ry="7" fill="#fbcfe8"/><circle cx="32" cy="37" r="15" fill="#fff" stroke="#f472b6" stroke-width="2"/><circle cx="26.5" cy="35" r="2.3" fill="#1e293b"/><circle cx="37.5" cy="35" r="2.3" fill="#1e293b"/><circle cx="22.5" cy="39" r="2.6" fill="#fbcfe8"/><circle cx="41.5" cy="39" r="2.6" fill="#fbcfe8"/><path d="M29 40 Q32 43 35 40" fill="none" stroke="#ec4899" stroke-width="2" stroke-linecap="round"/><text x="48" y="20" font-size="12" fill="#ec4899">♪</text></svg>`,
-  },
-  {
-    id: 'bear',
-    name: '樂樂熊',
-    gradeDefault: 'p4',
-    bg: '#fef3c7',
-    accent: '#d97706',
-    svg: `<svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#fef3c7"/><circle cx="19" cy="21" r="7" fill="#d97706"/><circle cx="45" cy="21" r="7" fill="#d97706"/><circle cx="19" cy="21" r="3.5" fill="#fde68a"/><circle cx="45" cy="21" r="3.5" fill="#fde68a"/><circle cx="32" cy="35" r="16" fill="#e59a3a"/><ellipse cx="32" cy="40" rx="7" ry="5.5" fill="#fef3c7"/><circle cx="26" cy="33" r="2.3" fill="#1e293b"/><circle cx="38" cy="33" r="2.3" fill="#1e293b"/><circle cx="32" cy="38" r="2.4" fill="#78350f"/><path d="M29 42 Q32 45 35 42" fill="none" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/><text x="48" y="18" font-size="12" fill="#d97706">♫</text></svg>`,
-  },
-  {
-    id: 'cat',
-    name: '音音貓',
-    gradeDefault: 'p5',
-    bg: '#e0f2fe',
-    accent: '#0284c7',
-    svg: `<svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#e0f2fe"/><polygon points="17,29 20,14 30,23" fill="#fb923c"/><polygon points="47,29 44,14 34,23" fill="#fb923c"/><circle cx="32" cy="36" r="15" fill="#fdba74"/><circle cx="26.5" cy="34" r="2.3" fill="#1e293b"/><circle cx="37.5" cy="34" r="2.3" fill="#1e293b"/><polygon points="30,38 34,38 32,40.5" fill="#e11d48"/><path d="M28 42 Q32 45 36 42" fill="none" stroke="#9a3412" stroke-width="1.8" stroke-linecap="round"/><line x1="15" y1="36" x2="22" y2="37" stroke="#9a3412" stroke-width="1.4"/><line x1="42" y1="37" x2="49" y2="36" stroke="#9a3412" stroke-width="1.4"/><text x="48" y="19" font-size="12" fill="#0284c7">♪</text></svg>`,
-  },
-  {
-    id: 'fox',
-    name: '奏奏狐',
-    gradeDefault: 'p6',
-    bg: '#ede9fe',
-    accent: '#7c3aed',
-    svg: `<svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#ede9fe"/><polygon points="16,28 19,12 31,23" fill="#ea580c"/><polygon points="48,28 45,12 33,23" fill="#ea580c"/><ellipse cx="32" cy="36" rx="16" ry="14" fill="#f97316"/><path d="M17 37 Q24 47 32 47 Q40 47 47 37 Q40 34 32 41 Q24 34 17 37 Z" fill="#fff7ed"/><circle cx="26" cy="33" r="2.2" fill="#1e293b"/><circle cx="38" cy="33" r="2.2" fill="#1e293b"/><circle cx="32" cy="40" r="2.3" fill="#1e293b"/><text x="48" y="19" font-size="12" fill="#7c3aed">♫</text></svg>`,
-  },
-  {
-    id: 'bird',
-    name: '吹笛小鳥',
-    gradeDefault: 'p4',
-    bg: '#dcfce7',
-    accent: '#16a34a',
-    svg: `<svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#dcfce7"/><circle cx="32" cy="35" r="15" fill="#facc15"/><ellipse cx="22" cy="38" rx="6" ry="9" fill="#f59e0b" transform="rotate(15 22 38)"/><ellipse cx="42" cy="38" rx="6" ry="9" fill="#f59e0b" transform="rotate(-15 42 38)"/><circle cx="27" cy="32" r="2.3" fill="#1e293b"/><circle cx="37" cy="32" r="2.3" fill="#1e293b"/><polygon points="29,36 35,36 32,41" fill="#ea580c"/><text x="47" y="19" font-size="12" fill="#16a34a">♪</text></svg>`,
-  },
-  {
-    id: 'panda',
-    name: '節拍熊貓',
-    gradeDefault: 'p3',
-    bg: '#f1f5f9',
-    accent: '#0f766e',
-    svg: `<svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#f1f5f9"/><circle cx="19" cy="21" r="6.5" fill="#1e293b"/><circle cx="45" cy="21" r="6.5" fill="#1e293b"/><circle cx="32" cy="35" r="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><ellipse cx="25.5" cy="34" rx="4.5" ry="5.2" fill="#1e293b" transform="rotate(-14 25.5 34)"/><ellipse cx="38.5" cy="34" rx="4.5" ry="5.2" fill="#1e293b" transform="rotate(14 38.5 34)"/><circle cx="26" cy="33" r="1.4" fill="#fff"/><circle cx="38" cy="33" r="1.4" fill="#fff"/><ellipse cx="32" cy="39" rx="2.6" ry="1.8" fill="#1e293b"/><path d="M29 42 Q32 45 35 42" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  },
-];
-
-// Friendly classroom demo classmates per grade so the Full-Grade Leaderboard is lively immediately
-const DEMO_CLASSMATES = {
-  p3: [
-    { id: 'demo_p3_1', name: '3A 林樂兒', grade: 'p3', mascotId: 'bunny', xp: 340, totalScore: 14200, bestRank: 'S', isDemo: true },
-    { id: 'demo_p3_2', name: '3B 陳梓軒', grade: 'p3', mascotId: 'panda', xp: 210, totalScore: 9800, bestRank: 'A', isDemo: true },
-    { id: 'demo_p3_3', name: '3C 黃心悠', grade: 'p3', mascotId: 'bird', xp: 145, totalScore: 6900, bestRank: 'A', isDemo: true },
-  ],
-  p4: [
-    { id: 'demo_p4_1', name: '4A 梁子朗', grade: 'p4', mascotId: 'bear', xp: 620, totalScore: 28450, bestRank: 'S', isDemo: true },
-    { id: 'demo_p4_2', name: '4B 張凱晴', grade: 'p4', mascotId: 'bird', xp: 480, totalScore: 22900, bestRank: 'S', isDemo: true },
-    { id: 'demo_p4_3', name: '4C 吳俊希', grade: 'p4', mascotId: 'cat', xp: 310, totalScore: 15600, bestRank: 'A', isDemo: true },
-    { id: 'demo_p4_4', name: '4A 李芷澄', grade: 'p4', mascotId: 'bunny', xp: 190, totalScore: 10200, bestRank: 'A', isDemo: true },
-  ],
-  p5: [
-    { id: 'demo_p5_1', name: '5A 鄭嘉軒', grade: 'p5', mascotId: 'cat', xp: 740, totalScore: 31200, bestRank: 'S', isDemo: true },
-    { id: 'demo_p5_2', name: '5B 何思穎', grade: 'p5', mascotId: 'fox', xp: 520, totalScore: 24100, bestRank: 'A', isDemo: true },
-  ],
-  p6: [
-    { id: 'demo_p6_1', name: '6A 劉柏宇', grade: 'p6', mascotId: 'fox', xp: 960, totalScore: 41800, bestRank: 'S', isDemo: true },
-    { id: 'demo_p6_2', name: '6B 蔡詠琳', grade: 'p6', mascotId: 'panda', xp: 710, totalScore: 33500, bestRank: 'S', isDemo: true },
-  ],
-};
-
-export function getMascotById(id) {
-  return MASCOTS.find((m) => m.id === id) || MASCOTS[1];
-}
-
-export function getGradeMascot(gradeId) {
-  return MASCOTS.find((m) => m.gradeDefault === gradeId) || MASCOTS[1];
-}
-
-export function loadAllProfiles() {
+// ---- Storage Helpers ----
+function loadStore() {
   try {
-    const raw = localStorage.getItem(PROFILES_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(DATA_KEY);
+    return raw ? JSON.parse(raw) : {};
   } catch {
-    return [];
+    return {};
   }
 }
 
-export function saveAllProfiles(profiles) {
+function saveStore(store) {
   try {
-    localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    localStorage.setItem(DATA_KEY, JSON.stringify(store));
   } catch {
-    // Ignore storage quota issues
+    // Ignore storage quota errors
   }
 }
 
-export function getActiveProfileId() {
+export function getSession() {
   try {
-    return localStorage.getItem(ACTIVE_KEY) || null;
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : { role: 'guest', id: null };
   } catch {
-    return null;
+    return { role: 'guest', id: null };
   }
 }
 
-export function setActiveProfileId(id) {
+export function setSession(session) {
   try {
-    if (id) localStorage.setItem(ACTIVE_KEY, id);
-    else localStorage.removeItem(ACTIVE_KEY);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
     // Ignore
   }
 }
 
-export function getActiveProfile() {
-  const id = getActiveProfileId();
-  if (!id) return null;
-  return loadAllProfiles().find((p) => p.id === id) || null;
+export function logoutSession() {
+  setSession({ role: 'guest', id: null });
 }
 
-export function loginOrCreateProfile({ name, grade, mascotId }) {
-  const cleanName = (name || '').trim();
-  if (!cleanName) return null;
-  const profiles = loadAllProfiles();
-  let existing = profiles.find((p) => p.name === cleanName && p.grade === grade);
-  if (existing) {
-    existing.mascotId = mascotId || existing.mascotId;
-    existing.xp = existing.xp || 0;
-    existing.totalScore = existing.totalScore || 0;
-  } else {
-    existing = {
-      id: `stu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: cleanName,
-      grade,
-      mascotId: mascotId || getGradeMascot(grade).id,
-      xp: 0,
-      totalScore: 0,
-      songBests: {},
-      records: [],
-    };
-    profiles.unshift(existing);
-  }
-  saveAllProfiles(profiles);
-  setActiveProfileId(existing.id);
-  return existing;
+export function loginStudentFromRoster(studentId) {
+  const stu = SCHOOL_ROSTER.find((s) => s.id.toUpperCase() === String(studentId || '').trim().toUpperCase());
+  if (!stu) return null;
+  setSession({ role: 'student', id: stu.id });
+  return getActiveStudent();
+}
+
+export function loginTeacher(passcode) {
+  if (String(passcode || '').trim() !== TEACHER_ACCOUNT.passcode) return false;
+  setSession({ role: 'teacher', id: TEACHER_ACCOUNT.id });
+  return true;
+}
+
+export function isTeacherLoggedIn() {
+  return getSession().role === 'teacher';
+}
+
+export function getRosterForGrade(gradeId) {
+  if (!gradeId || gradeId === 'all') return SCHOOL_ROSTER;
+  return SCHOOL_ROSTER.filter((s) => s.grade === gradeId);
+}
+
+export function getStudentWithStats(studentId) {
+  const base = SCHOOL_ROSTER.find((s) => s.id === studentId);
+  if (!base) return null;
+  const store = loadStore();
+  const data = store[studentId] || { xp: 0, totalScore: 0, songBests: {}, noteStats: {}, records: [] };
+  return { ...base, ...data };
+}
+
+export function getActiveStudent() {
+  const ses = getSession();
+  if (ses.role !== 'student' || !ses.id) return null;
+  return getStudentWithStats(ses.id);
 }
 
 const RANK_ORDER = { S: 4, A: 3, B: 2, C: 1 };
 
 /**
- * Save a graded song attempt, award XP, update per-song best rank/score, and detect level-up!
- * Returns { profile, earnedXp, prevLevel, newLevel, leveledUp }
+ * Record a completed graded song attempt + per-note breakdown (`noteBreakdown: [{ noteId, status }]`)
  */
 export function addPracticeRecord(record) {
-  const id = getActiveProfileId();
-  if (!id) return null;
-  const profiles = loadAllProfiles();
-  const profile = profiles.find((p) => p.id === id);
-  if (!profile) return null;
+  const ses = getSession();
+  if (ses.role !== 'student' || !ses.id) return null;
 
-  const prevLevel = getLevelInfo(profile.xp || 0).level;
+  const store = loadStore();
+  const cur = store[ses.id] || { xp: 0, totalScore: 0, songBests: {}, noteStats: {}, records: [] };
+
+  const prevLevel = getLevelInfo(cur.xp || 0).level;
   const earnedXp = computeEarnedXp(record.rank, record.pitchPct, record.maxCombo);
-  profile.xp = (profile.xp || 0) + earnedXp;
-  profile.totalScore = (profile.totalScore || 0) + (record.score || 0);
+  cur.xp = (cur.xp || 0) + earnedXp;
+  cur.totalScore = (cur.totalScore || 0) + (record.score || 0);
 
-  // Update per-song best
-  profile.songBests = profile.songBests || {};
-  const prevBest = profile.songBests[record.songId];
+  // Per-song best
+  cur.songBests = cur.songBests || {};
+  const prevBest = cur.songBests[record.songId];
   if (!prevBest || record.score > prevBest.score || (RANK_ORDER[record.rank] || 0) > (RANK_ORDER[prevBest.rank] || 0)) {
-    profile.songBests[record.songId] = {
+    cur.songBests[record.songId] = {
       rank: prevBest && (RANK_ORDER[prevBest.rank] || 0) > (RANK_ORDER[record.rank] || 0) ? prevBest.rank : record.rank,
       score: Math.max(prevBest?.score || 0, record.score || 0),
     };
   }
 
-  profile.records = profile.records || [];
-  profile.records.unshift({
-    ...record,
+  // Per-note accuracy stats for Teacher Analytics!
+  cur.noteStats = cur.noteStats || {};
+  (record.noteBreakdown || []).forEach(({ noteId, status }) => {
+    if (!noteId) return;
+    if (!cur.noteStats[noteId]) {
+      cur.noteStats[noteId] = { attempts: 0, ok: 0, sharp: 0, flat: 0, wrong: 0 };
+    }
+    const ns = cur.noteStats[noteId];
+    ns.attempts += 1;
+    if (status === 'ok') ns.ok += 1;
+    else if (status === 'sharp') ns.sharp += 1;
+    else if (status === 'flat') ns.flat += 1;
+    else ns.wrong += 1;
+  });
+
+  cur.records = cur.records || [];
+  cur.records.unshift({
+    songId: record.songId,
+    songTitle: record.songTitle,
+    grade: record.grade,
+    rank: record.rank,
+    score: record.score,
+    pitchPct: record.pitchPct,
+    maxCombo: record.maxCombo,
     earnedXp,
     dateStr: new Date().toLocaleString('zh-HK', {
       month: 'numeric',
@@ -236,51 +230,166 @@ export function addPracticeRecord(record) {
       minute: '2-digit',
     }),
   });
-  if (profile.records.length > 50) profile.records.length = 50;
+  if (cur.records.length > 60) cur.records.length = 60;
 
-  saveAllProfiles(profiles);
-  const newLevelInfo = getLevelInfo(profile.xp);
+  store[ses.id] = cur;
+  saveStore(store);
+
+  const newLv = getLevelInfo(cur.xp);
   return {
-    profile,
     earnedXp,
     prevLevel,
-    newLevel: newLevelInfo.level,
-    newTitle: newLevelInfo.title,
-    leveledUp: newLevelInfo.level > prevLevel,
+    newLevel: newLv.level,
+    newTitle: newLv.title,
+    leveledUp: newLv.level > prevLevel,
   };
 }
 
 export function getSongBestForActiveProfile(songId) {
-  const p = getActiveProfile();
-  return p?.songBests?.[songId] || null;
+  const stu = getActiveStudent();
+  return stu?.songBests?.[songId] || null;
 }
 
 /**
- * Full-Grade Leaderboard (全級排行榜) sorted by Total Score & XP
+ * Real-Data-Only Full-Grade Leaderboard (ZERO fake data!)
  */
 export function getGradeLeaderboard(gradeId) {
-  const activeId = getActiveProfileId();
-  const realStudents = loadAllProfiles()
-    .filter((p) => p.grade === gradeId)
-    .map((p) => {
-      const bestRank = Object.values(p.songBests || {}).reduce((best, b) => {
+  const ses = getSession();
+  const store = loadStore();
+
+  const entries = SCHOOL_ROSTER
+    .filter((s) => s.grade === gradeId)
+    .map((s) => {
+      const d = store[s.id];
+      if (!d || !d.records || d.records.length === 0) return null;
+      const bestRank = Object.values(d.songBests || {}).reduce((best, b) => {
         return (RANK_ORDER[b.rank] || 0) > (RANK_ORDER[best] || 0) ? b.rank : best;
       }, 'C');
       return {
-        id: p.id,
-        name: p.name,
-        grade: p.grade,
-        mascotId: p.mascotId,
-        xp: p.xp || 0,
-        totalScore: p.totalScore || 0,
-        bestRank: Object.keys(p.songBests || {}).length ? bestRank : '-',
-        isMe: p.id === activeId,
-        isDemo: false,
+        id: s.id,
+        name: `${s.className} ${s.name}`,
+        grade: s.grade,
+        mascotId: s.mascotId,
+        xp: d.xp || 0,
+        totalScore: d.totalScore || 0,
+        bestRank,
+        isMe: ses.role === 'student' && ses.id === s.id,
       };
+    })
+    .filter(Boolean);
+
+  entries.sort((a, b) => (b.totalScore - a.totalScore) || (b.xp - a.xp));
+  return entries;
+}
+
+/**
+ * Teacher Analytics Engine:
+ * Aggregates ALL student progress, difficult notes (lowest accuracy / sharp / flat / wrong),
+ * and weakest songs for the selected grade (or 'all').
+ */
+export function getTeacherAnalytics(gradeFilter = 'all') {
+  const store = loadStore();
+  const roster = getRosterForGrade(gradeFilter);
+
+  let activeStudentCount = 0;
+  let totalSessions = 0;
+  let pitchSum = 0;
+
+  const aggNotes = {}; // noteId -> { attempts, ok, sharp, flat, wrong }
+  const aggSongs = {}; // songTitle -> { attempts, pitchSum, scoreSum }
+
+  const studentRows = roster.map((s) => {
+    const d = store[s.id] || { xp: 0, totalScore: 0, songBests: {}, noteStats: {}, records: [] };
+    const recs = d.records || [];
+    if (recs.length > 0) activeStudentCount += 1;
+    totalSessions += recs.length;
+
+    const avgPitch = recs.length
+      ? Math.round(recs.reduce((acc, r) => acc + (r.pitchPct || 0), 0) / recs.length)
+      : null;
+    if (avgPitch !== null) pitchSum += avgPitch;
+
+    // Aggregate per-note stats
+    let weakestNote = '--';
+    let weakestNoteRate = 2;
+    Object.entries(d.noteStats || {}).forEach(([noteId, st]) => {
+      if (!aggNotes[noteId]) aggNotes[noteId] = { attempts: 0, ok: 0, sharp: 0, flat: 0, wrong: 0 };
+      aggNotes[noteId].attempts += st.attempts;
+      aggNotes[noteId].ok += st.ok;
+      aggNotes[noteId].sharp += st.sharp;
+      aggNotes[noteId].flat += st.flat;
+      aggNotes[noteId].wrong += st.wrong;
+
+      const rate = st.attempts > 0 ? st.ok / st.attempts : 1;
+      if (st.attempts >= 1 && rate < weakestNoteRate) {
+        weakestNoteRate = rate;
+        weakestNote = NOTE_BY_ID[noteId]?.name || noteId;
+      }
     });
 
-  const demos = (DEMO_CLASSMATES[gradeId] || []).map((d) => ({ ...d, isMe: false }));
-  const combined = [...realStudents, ...demos];
-  combined.sort((a, b) => (b.totalScore - a.totalScore) || (b.xp - a.xp));
-  return combined;
+    // Aggregate per-song stats
+    recs.forEach((r) => {
+      if (!aggSongs[r.songTitle]) aggSongs[r.songTitle] = { title: r.songTitle, attempts: 0, pitchSum: 0, scoreSum: 0 };
+      aggSongs[r.songTitle].attempts += 1;
+      aggSongs[r.songTitle].pitchSum += r.pitchPct || 0;
+      aggSongs[r.songTitle].scoreSum += r.score || 0;
+    });
+
+    const lv = getLevelInfo(d.xp || 0);
+    return {
+      id: s.id,
+      className: s.className,
+      name: s.name,
+      grade: s.grade,
+      level: lv.level,
+      title: lv.title,
+      xp: d.xp || 0,
+      totalScore: d.totalScore || 0,
+      sessions: recs.length,
+      avgPitch,
+      weakestNote: recs.length ? weakestNote : '--',
+      latestDate: recs[0]?.dateStr || '未開始',
+    };
+  });
+
+  // Sort difficult notes by lowest accuracy rate first
+  const difficultNotes = Object.entries(aggNotes)
+    .map(([noteId, st]) => {
+      const accPct = st.attempts > 0 ? Math.round((st.ok / st.attempts) * 100) : 0;
+      let issue = '音準穩定';
+      if (accPct < 80) {
+        if (st.wrong >= st.sharp && st.wrong >= st.flat) issue = '容易吹錯音／按錯孔';
+        else if (st.sharp >= st.flat) issue = '偏高（吹氣過急）';
+        else issue = '偏低（氣息不足／漏氣）';
+      }
+      return {
+        noteId,
+        noteName: NOTE_BY_ID[noteId]?.name || noteId,
+        fullLabel: NOTE_BY_ID[noteId]?.fullLabel || noteId,
+        attempts: st.attempts,
+        accPct,
+        issue,
+      };
+    })
+    .sort((a, b) => a.accPct - b.accPct);
+
+  // Sort songs by lowest average pitch accuracy first
+  const weakSongs = Object.values(aggSongs)
+    .map((s) => ({
+      title: s.title,
+      attempts: s.attempts,
+      avgPitch: Math.round(s.pitchSum / s.attempts),
+      avgScore: Math.round(s.scoreSum / s.attempts),
+    }))
+    .sort((a, b) => a.avgPitch - b.avgPitch);
+
+  return {
+    rosterCount: roster.length,
+    activeStudentCount,
+    totalSessions,
+    avgClassPitch: activeStudentCount ? Math.round(pitchSum / activeStudentCount) : null,
+    difficultNotes,
+    weakSongs,
+    studentRows,
+  };
 }

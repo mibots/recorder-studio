@@ -2,26 +2,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
- * Real Anatomical Rigged 3D Human Hands Loader (WebXR Generic Hand GLB + 25-Bone Skeleton)
+ * Real Anatomical Rigged 3D Human Hands with Forward Kinematics (FK)
  *
- * Loads genuine sculpted left & right human hand meshes (`./models/hand-left.glb` and
- * `./models/hand-right.glb`) and drives their real phalanx bones (`proximal`, `intermediate`,
- * `distal`) smoothly for each recorder hole (0 = Left Thumb, 1-3 = Left Index/Middle/Ring,
- * 4-7 = Right Index/Middle/Ring/Pinky).
+ * WebXR generic-hand GLB stores all 25 joints as flat siblings under Armature.
+ * Therefore, to animate realistic finger lifting & pressing without tearing the mesh,
+ * we compute exact 3-joint Forward Kinematics around each finger's proximal knuckle
+ * pivot in Armature space, updating both position and quaternion of proximal,
+ * intermediate, distal, and tip bones every frame!
  */
 
 const FINGER_BONE_SPEC = [
-  // 0: Left Thumb (back hole 0)
-  { hand: 'left',  prefix: 'thumb',        isThumb: true  },
-  // 1-3: Left Index, Middle, Ring
-  { hand: 'left',  prefix: 'index-finger', isThumb: false },
-  { hand: 'left',  prefix: 'middle-finger', isThumb: false },
-  { hand: 'left',  prefix: 'ring-finger',  isThumb: false },
-  // 4-7: Right Index, Middle, Ring, Pinky
-  { hand: 'right', prefix: 'index-finger', isThumb: false },
-  { hand: 'right', prefix: 'middle-finger', isThumb: false },
-  { hand: 'right', prefix: 'ring-finger',  isThumb: false },
-  { hand: 'right', prefix: 'pinky-finger', isThumb: false },
+  { hand: 'left',  prefix: 'thumb',         isThumb: true  }, // 0: Left Thumb (back)
+  { hand: 'left',  prefix: 'index-finger',  isThumb: false }, // 1: Left Index
+  { hand: 'left',  prefix: 'middle-finger', isThumb: false }, // 2: Left Middle
+  { hand: 'left',  prefix: 'ring-finger',   isThumb: false }, // 3: Left Ring
+  { hand: 'right', prefix: 'index-finger',  isThumb: false }, // 4: Right Index
+  { hand: 'right', prefix: 'middle-finger', isThumb: false }, // 5: Right Middle
+  { hand: 'right', prefix: 'ring-finger',   isThumb: false }, // 6: Right Ring
+  { hand: 'right', prefix: 'pinky-finger',  isThumb: false }, // 7: Right Pinky
 ];
 
 function createLifelikeSkinMaterial() {
@@ -37,10 +35,6 @@ function createLifelikeSkinMaterial() {
   });
 }
 
-/**
- * Builds an exact orthonormal rotation matrix mapping the WebXR hand GLB axes
- * into our first-person recorder space (recorder along Z, mouthpiece +Z, holes facing +Y).
- */
 function makeHandOrientation(side) {
   // Left hand (side = -1):  model X (palm) -> (0,-1,0), model Y (wrist) -> (-1,0,0), model Z (pinky) -> (0,0,-1)
   // Right hand (side = +1): model X (dorsal)-> (0,+1,0), model Y (wrist) -> (+1,0,0), model Z (pinky) -> (0,0,-1)
@@ -58,17 +52,52 @@ function makeHandOrientation(side) {
       new THREE.Vector3(0, 0, -1)
     );
   }
-  const q = new THREE.Quaternion().setFromRotationMatrix(m);
-  return q;
+  return new THREE.Quaternion().setFromRotationMatrix(m);
+}
+
+/**
+ * Forward Kinematics for a flat-sibling chain of bones `[b0, b1, b2, b3]`.
+ * Applies sequential rotations `[a0, a1, a2]` around `axis` (in Armature local space)
+ * at each joint's pivot, updating both `position` and `quaternion` of all downstream bones!
+ */
+function applyFlatChainFK(chain, angles, axis) {
+  if (!chain || !chain.length || !chain[0]) return;
+
+  // Start from saved rest positions & quaternions
+  const curPos = chain.map((b) => b.userData.restPos.clone());
+  const curQuat = chain.map((b) => b.userData.restQuat.clone());
+  const dq = new THREE.Quaternion();
+  const offset = new THREE.Vector3();
+
+  for (let j = 0; j < angles.length && j < chain.length; j++) {
+    const ang = angles[j];
+    if (Math.abs(ang) < 1e-5) continue;
+    dq.setFromAxisAngle(axis, ang);
+    const pivot = curPos[j].clone();
+
+    // Rotate joint j and every downstream joint k >= j around pivot
+    for (let k = j; k < chain.length; k++) {
+      if (k > j) {
+        offset.copy(curPos[k]).sub(pivot).applyQuaternion(dq);
+        curPos[k].copy(pivot).add(offset);
+      }
+      curQuat[k].premultiply(dq);
+    }
+  }
+
+  for (let i = 0; i < chain.length; i++) {
+    chain[i].position.copy(curPos[i]);
+    chain[i].quaternion.copy(curQuat[i]);
+  }
 }
 
 export class RiggedHumanHands {
   constructor(recorderGroup) {
     this.recorderGroup = recorderGroup;
     this.ready = false;
-    this.boneSets = new Array(8).fill(null);
-    this.leftPinkyBones = null;
-    this.rightThumbBones = null;
+    this.chains = new Array(8).fill(null);
+    this.leftPinkyChain = null;
+    this.rightThumbChain = null;
     this.skinMat = createLifelikeSkinMaterial();
     this._loadHands();
   }
@@ -93,6 +122,7 @@ export class RiggedHumanHands {
             }
             if (obj.isBone) {
               bones[obj.name] = obj;
+              obj.userData.restPos = obj.position.clone();
               obj.userData.restQuat = obj.quaternion.clone();
             }
           });
@@ -100,8 +130,7 @@ export class RiggedHumanHands {
           const wrapper = new THREE.Group();
           wrapper.position.copy(pos);
           wrapper.quaternion.copy(makeHandOrientation(side));
-          // Slight natural wrist tilt inward for realistic recorder grip
-          wrapper.rotateZ(side * 0.06);
+          wrapper.rotateZ(side * 0.05);
           wrapper.scale.setScalar(scale);
           wrapper.add(root);
           this.recorderGroup.add(wrapper);
@@ -114,46 +143,57 @@ export class RiggedHumanHands {
     });
 
     Promise.all([
-      // Left hand positioned on left (-X) covering holes 0 (back thumb) and 1-3 (z = 1.45, 0.72, 0.00)
       loadOne(`${baseUrl}models/hand-left.glb`, -1, new THREE.Vector3(-2.62, -0.34, 1.04), 25.8),
-      // Right hand positioned on right (+X) scaled consistently with left hand so fingertips land cleanly on holes 4-7
       loadOne(`${baseUrl}models/hand-right.glb`, 1, new THREE.Vector3(3.04, -0.36, -1.52), 25.5),
     ])
       .then(([left, right]) => {
+        const grabChain = (bank, names) => names.map((n) => bank[n]).filter(Boolean);
+
         FINGER_BONE_SPEC.forEach((spec, idx) => {
           const bank = spec.hand === 'left' ? left.bones : right.bones;
           if (spec.isThumb) {
-            this.boneSets[idx] = {
+            this.chains[idx] = {
               isThumb: true,
               side: -1,
-              metacarpal: bank['thumb-metacarpal'],
-              proximal: bank['thumb-phalanx-proximal'],
-              distal: bank['thumb-phalanx-distal'],
+              bones: grabChain(bank, [
+                'thumb-metacarpal',
+                'thumb-phalanx-proximal',
+                'thumb-phalanx-distal',
+                'thumb-tip',
+              ]),
             };
           } else {
-            this.boneSets[idx] = {
+            this.chains[idx] = {
               isThumb: false,
               side: spec.hand === 'left' ? -1 : 1,
-              proximal: bank[`${spec.prefix}-phalanx-proximal`],
-              intermediate: bank[`${spec.prefix}-phalanx-intermediate`],
-              distal: bank[`${spec.prefix}-phalanx-distal`],
+              bones: grabChain(bank, [
+                `${spec.prefix}-phalanx-proximal`,
+                `${spec.prefix}-phalanx-intermediate`,
+                `${spec.prefix}-phalanx-distal`,
+                `${spec.prefix}-tip`,
+              ]),
             };
           }
         });
 
-        // Relaxed left pinky (gently curled out of the way) & right support thumb (cradling under barrel)
-        this.leftPinkyBones = {
-          proximal: left.bones['pinky-finger-phalanx-proximal'],
-          intermediate: left.bones['pinky-finger-phalanx-intermediate'],
-          distal: left.bones['pinky-finger-phalanx-distal'],
-        };
-        this.rightThumbBones = {
-          metacarpal: right.bones['thumb-metacarpal'],
-          proximal: right.bones['thumb-phalanx-proximal'],
-          distal: right.bones['thumb-phalanx-distal'],
-        };
+        this.leftPinkyChain = grabChain(left.bones, [
+          'pinky-finger-phalanx-proximal',
+          'pinky-finger-phalanx-intermediate',
+          'pinky-finger-phalanx-distal',
+          'pinky-finger-tip',
+        ]);
+        this.rightThumbChain = grabChain(right.bones, [
+          'thumb-metacarpal',
+          'thumb-phalanx-proximal',
+          'thumb-phalanx-distal',
+          'thumb-tip',
+        ]);
 
-        this._applyStaticPostures();
+        // Static relaxed postures for unused left pinky & right support thumb
+        const zAxis = new THREE.Vector3(0, 0, 1);
+        applyFlatChainFK(this.leftPinkyChain, [0.35, 0.45, 0.25], zAxis);
+        applyFlatChainFK(this.rightThumbChain, [-0.55, -0.25, -0.15], zAxis);
+
         this.ready = true;
       })
       .catch((err) => {
@@ -161,64 +201,48 @@ export class RiggedHumanHands {
       });
   }
 
-  _applyBoneDelta(bone, axis, angle) {
-    if (!bone || !bone.userData.restQuat) return;
-    const dq = new THREE.Quaternion().setFromAxisAngle(axis, angle);
-    bone.quaternion.copy(bone.userData.restQuat).multiply(dq);
-  }
-
-  _applyStaticPostures() {
-    const zAxis = new THREE.Vector3(0, 0, 1);
-    const xAxis = new THREE.Vector3(1, 0, 0);
-
-    // Relaxed left pinky curled softly
-    if (this.leftPinkyBones) {
-      this._applyBoneDelta(this.leftPinkyBones.proximal, zAxis, 0.35);
-      this._applyBoneDelta(this.leftPinkyBones.intermediate, zAxis, 0.45);
-      this._applyBoneDelta(this.leftPinkyBones.distal, zAxis, 0.25);
-    }
-
-    // Right support thumb tucked snugly behind/underneath the recorder barrel
-    if (this.rightThumbBones) {
-      this._applyBoneDelta(this.rightThumbBones.metacarpal, zAxis, -0.75);
-      this._applyBoneDelta(this.rightThumbBones.proximal, xAxis, -0.35);
-      this._applyBoneDelta(this.rightThumbBones.distal, xAxis, -0.15);
-    }
-  }
-
   /**
-   * Update all 8 finger skeletons each frame based on current smooth hole values (0=open, 0.5=half, 1=closed).
+   * Smoothly drive all 8 fingers via Forward Kinematics every frame!
+   * val = 1 (closed): arched naturally down onto tone hole
+   * val = 0 (open):   clearly lifted upward away from tone hole so students see every move!
+   * val = 0.5 (half): thumb pinched slightly back to expose half of hole 0
    */
   update(currentHoles, targetHoles) {
     if (!this.ready) return;
     const zAxis = new THREE.Vector3(0, 0, 1);
-    const xAxis = new THREE.Vector3(1, 0, 0);
 
     for (let i = 0; i < 8; i++) {
-      const b = this.boneSets[i];
-      if (!b) continue;
+      const c = this.chains[i];
+      if (!c || !c.bones.length) continue;
+
       const val = currentHoles[i] ?? 0; // 0 = open, 0.5 = half, 1 = closed
       const isHalf = Math.abs((targetHoles[i] ?? 0) - 0.5) < 0.1;
 
-      if (b.isThumb) {
-        // Left thumb reaches underneath hole 0 so it is clearly visible in the rear PiP inset
+      if (c.isThumb) {
+        // Left thumb under hole 0:
+        //   val = 1 (closed): presses up into hole 0
+        //   val = 0 (open):   pulls clearly downward/back away from hole 0
+        //   val = 0.5 (half): bends tip slightly to show pinched half-hole
         const openAmt = 1 - val;
-        const pinchBend = isHalf ? 0.34 : 0;
-        this._applyBoneDelta(b.metacarpal, zAxis, 0.68 - openAmt * 0.48);
-        this._applyBoneDelta(b.proximal, xAxis, -0.32 - openAmt * 0.32 + pinchBend * 0.45);
-        this._applyBoneDelta(b.distal, xAxis, -0.16 + pinchBend);
+        const pinch = isHalf ? 0.36 : 0;
+        applyFlatChainFK(
+          c.bones,
+          [0.52 - openAmt * 0.62, -0.18 - openAmt * 0.32 + pinch * 0.5, pinch],
+          zAxis
+        );
       } else {
-        // Top fingers (1-3 Left, 4-7 Right):
-        // Because left & right hands are mirrored in model X, flexion sign flips by `side`.
-        //   val = 1 (closed): gently curved down so fingertip pad seals the tone hole
-        //   val = 0 (open):   smoothly lifted upward above the tone hole
-        const sign = b.side < 0 ? 1 : -1;
-        const closedFlex = 0.26 * val;
-        const openLift = -0.44 * (1 - val);
+        // In Armature space:
+        //   Left hand (side = -1):  +Z rotation curls downward onto hole (+X palm), -Z lifts clearly UPWARD!
+        //   Right hand (side = +1): -Z rotation curls downward onto hole (-X palm), +Z lifts clearly UPWARD!
+        const downSign = c.side < 0 ? 1 : -1;
+        const liftAmt = 1 - val;
 
-        this._applyBoneDelta(b.proximal, zAxis, sign * (closedFlex + openLift));
-        this._applyBoneDelta(b.intermediate, zAxis, sign * (0.28 * val + 0.08 * (1 - val)));
-        this._applyBoneDelta(b.distal, zAxis, sign * (0.14 * val));
+        // Pronounced, unmistakable lift when open vs natural curved seal when closed
+        const aProx = downSign * (0.18 * val - 0.62 * liftAmt);
+        const aMid  = downSign * (0.24 * val + 0.08 * liftAmt);
+        const aDist = downSign * (0.14 * val);
+
+        applyFlatChainFK(c.bones, [aProx, aMid, aDist], zAxis);
       }
     }
   }

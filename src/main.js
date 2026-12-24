@@ -17,24 +17,27 @@ import {
 } from './ui/staffRenderer.js';
 import { TaikoGameLane } from './ui/taikoLane.js';
 import {
-  MASCOTS,
   getLevelInfo,
   getMascotById,
   getGradeMascot,
-  loadAllProfiles,
-  getActiveProfile,
-  setActiveProfileId,
-  loginOrCreateProfile,
+  getSession,
+  logoutSession,
+  loginStudentFromRoster,
+  loginTeacher,
+  isTeacherLoggedIn,
+  getRosterForGrade,
+  getActiveStudent,
   addPracticeRecord,
   getSongBestForActiveProfile,
   getGradeLeaderboard,
+  getTeacherAnalytics,
 } from './utils/studentProfiles.js';
 
 // ---- Application State ----
 const state = {
+  screen: 'portal', // 'portal' | 'studio'
   grade: 'p4', // 'p3' | 'p4' | 'p5' | 'p6'
   mode: 'learn', // 'learn' | 'quiz' | 'play'
-  playView: 'taiko', // 'taiko' | 'staff'
   playSessionMode: 'demo', // 'demo' | 'grade'
   system: 'baroque', // 'baroque' | 'german'
   labelMode: 'pitch', // 'pitch' | 'solfege' | 'both'
@@ -45,7 +48,7 @@ const state = {
   micActive: false,
   micFollow3D: true,
   lastMicFollowNoteId: null,
-  selectedMascotId: 'bear',
+  teacherFilterGrade: 'all',
 
   // Quiz state
   quizTargetId: 'E4',
@@ -81,6 +84,22 @@ const taikoLane = new TaikoGameLane(document.getElementById('taiko-canvas'));
 
 // ---- DOM References ----
 const dom = {
+  // Landing Portal
+  portalScreen: document.getElementById('portal-screen'),
+  studioShell: document.getElementById('studio-shell'),
+  portalStepGrade: document.getElementById('portal-step-grade'),
+  portalStepMode: document.getElementById('portal-step-mode'),
+  portalGradeCards: document.querySelectorAll('[data-portal-grade]'),
+  portalModeCards: document.querySelectorAll('[data-portal-mode]'),
+  btnHubBack: document.getElementById('btn-hub-back'),
+  hubMascot: document.getElementById('hub-mascot'),
+  hubGradeTitle: document.getElementById('hub-grade-title'),
+  hubGradeSub: document.getElementById('hub-grade-sub'),
+  btnPortalLogin: document.getElementById('btn-portal-login'),
+  btnPortalLb: document.getElementById('btn-portal-lb'),
+  btnPortalTeacher: document.getElementById('btn-portal-teacher'),
+  btnGoHome: document.getElementById('btn-go-home'),
+
   tabs: document.querySelectorAll('.mode-tab'),
   panels: {
     learn: document.getElementById('panel-learn'),
@@ -90,6 +109,7 @@ const dom = {
   brandMascot: document.getElementById('brand-mascot'),
   gradeSubtitle: document.getElementById('grade-subtitle'),
   gradePills: document.querySelectorAll('.grade-pill'),
+  btnTeacherDash: document.getElementById('btn-teacher-dash'),
   btnStudentProfile: document.getElementById('btn-student-profile'),
   profileChipText: document.getElementById('profile-chip-text'),
 
@@ -146,7 +166,7 @@ const dom = {
   quizLeftBtns: document.getElementById('quiz-left-btns'),
   quizRightBtns: document.getElementById('quiz-right-btns'),
 
-  // Play-Along, Taiko & Analyzer
+  // Play-Along, Dual Staff + Taiko & Analyzer
   songList: document.getElementById('song-list'),
   customScoreBox: document.getElementById('custom-score-box'),
   customScoreInput: document.getElementById('custom-score-input'),
@@ -158,8 +178,6 @@ const dom = {
   chkCountin: document.getElementById('chk-countin'),
   chkMetronome: document.getElementById('chk-metronome'),
   speedButtons: document.querySelectorAll('#speed-selector .seg-btn'),
-  btnViewTaiko: document.getElementById('btn-view-taiko'),
-  btnViewStaff: document.getElementById('btn-view-staff'),
   taikoLaneWrap: document.getElementById('taiko-lane-wrap'),
   scoreDrawer: document.getElementById('score-drawer'),
   scoreActiveTitle: document.getElementById('score-active-title'),
@@ -174,18 +192,21 @@ const dom = {
   sumComment: document.getElementById('sum-comment'),
   sumXpBanner: document.getElementById('sum-xp-banner'),
 
-  // Student Modal
+  // Roster Login & Student History Modal
   studentModal: document.getElementById('student-modal'),
   btnModalClose: document.getElementById('btn-modal-close'),
   modalLoginView: document.getElementById('modal-login-view'),
   modalHistoryView: document.getElementById('modal-history-view'),
+  btnRoleStudent: document.getElementById('btn-role-student'),
+  btnRoleTeacher: document.getElementById('btn-role-teacher'),
+  loginStudentPane: document.getElementById('login-student-pane'),
+  loginTeacherPane: document.getElementById('login-teacher-pane'),
   stuGradeSelect: document.getElementById('stu-grade-select'),
-  stuNameInput: document.getElementById('stu-name-input'),
-  mascotPicker: document.getElementById('mascot-picker'),
-  quickProfilesWrap: document.getElementById('quick-profiles-wrap'),
-  quickProfilesList: document.getElementById('quick-profiles-list'),
+  stuRosterSelect: document.getElementById('stu-roster-select'),
+  teacherPassInput: document.getElementById('teacher-pass-input'),
   btnStuLoginSubmit: document.getElementById('btn-stu-login-submit'),
   btnStuGuest: document.getElementById('btn-stu-guest'),
+  btnTeacherLoginSubmit: document.getElementById('btn-teacher-login-submit'),
   histMascot: document.getElementById('hist-mascot'),
   histName: document.getElementById('hist-name'),
   histGradeBadge: document.getElementById('hist-grade-badge'),
@@ -198,9 +219,20 @@ const dom = {
   btnLeaderboard: document.getElementById('btn-leaderboard'),
   leaderboardModal: document.getElementById('leaderboard-modal'),
   btnLbClose: document.getElementById('btn-lb-close'),
-  lbTabs: document.querySelectorAll('.lb-tab'),
+  lbTabs: document.querySelectorAll('.lb-tab[data-lb-grade]'),
   lbPodium: document.getElementById('lb-podium'),
   lbList: document.getElementById('lb-list'),
+
+  // Teacher Analytics Dashboard Modal
+  teacherModal: document.getElementById('teacher-modal'),
+  btnTeacherClose: document.getElementById('btn-teacher-close'),
+  btnTeacherLogout: document.getElementById('btn-teacher-logout'),
+  btnExportCsv: document.getElementById('btn-export-csv'),
+  tdGradeTabs: document.querySelectorAll('.lb-tab[data-td-grade]'),
+  tdKpiRow: document.getElementById('td-kpi-row'),
+  tdNotesList: document.getElementById('td-notes-list'),
+  tdSongsList: document.getElementById('td-songs-list'),
+  tdStudentTbody: document.getElementById('td-student-tbody'),
 
   // Live meters
   readoutTarget: document.getElementById('readout-target'),
@@ -697,17 +729,16 @@ async function startPlayback(sessionMode = 'demo') {
       dom.scoreLiveTip.textContent = ev.tip || song.focusTip;
       updateTargetReadout();
 
-      if (state.playView === 'staff') {
-        renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
-          labelMode: state.labelMode,
-          activeIndex: idx,
-          results: state.playResults,
-        });
-        const item = currentLayout.items[idx];
-        if (item) {
-          const targetScroll = Math.max(0, item.x - dom.scoreScrollContainer.clientWidth * 0.38);
-          dom.scoreScrollContainer.scrollLeft = targetScroll;
-        }
+      // Always update BOTH VexFlow Staff (top row) and Taiko Lane (bottom row) simultaneously!
+      renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
+        labelMode: state.labelMode,
+        activeIndex: idx,
+        results: state.playResults,
+      });
+      const item = currentLayout.items[idx];
+      if (item) {
+        const targetScroll = Math.max(0, item.x - dom.scoreScrollContainer.clientWidth * 0.38);
+        dom.scoreScrollContainer.scrollLeft = targetScroll;
       }
     }, offsetMs);
     playbackTimers.push(startTimer);
@@ -753,7 +784,7 @@ function finishPlayback() {
     results: state.playResults,
   });
 
-  // Show evaluation summary & save record if Self-Play Grading mode was used
+  // Show evaluation summary & save record + per-note analytics if Self-Play Grading mode was used
   const graded = state.playResults.filter(Boolean);
   if (state.playSessionMode === 'grade' && graded.length > 0) {
     const pitchOk = graded.filter((r) => r.status === 'ok').length;
@@ -766,7 +797,7 @@ function finishPlayback() {
     dom.sumCombo.textContent = String(taikoLane.maxCombo);
 
     if (rank === 'S' || rank === 'A') {
-      dom.sumComment.textContent = '🌟 太叻喇！音準同節拍都非常出色，你已經係小小牧人笛達人！';
+      dom.sumComment.textContent = '🌟 太叻喇！音準同節拍都非常出色，你已經係小小牧童笛達人！';
     } else if (rank === 'B') {
       dom.sumComment.textContent = '👏 唔錯喎！留意五線譜／太鼓上面 ↑（偏高）或 ↓（偏低）嘅音，再試一次拎 S 級！';
     } else {
@@ -774,8 +805,12 @@ function finishPlayback() {
     }
     dom.playSummary.classList.remove('hidden');
 
-    // Save practice record & award XP to logged-in student's profile (if logged in)
-    const activeStu = getActiveProfile();
+    // Collect per-note breakdown for Teacher Analytics!
+    const noteBreakdown = song.notes
+      .map((ev, i) => (state.playResults[i] ? { noteId: ev.note, status: state.playResults[i].status } : null))
+      .filter(Boolean);
+
+    const activeStu = getActiveStudent();
     if (activeStu) {
       const xpRes = addPracticeRecord({
         songId: song.id,
@@ -785,6 +820,7 @@ function finishPlayback() {
         score: taikoLane.score,
         pitchPct,
         maxCombo: taikoLane.maxCombo,
+        noteBreakdown,
       });
       refreshStudentProfileUI();
       renderSongList();
@@ -792,11 +828,11 @@ function finishPlayback() {
         dom.sumXpBanner.classList.remove('hidden');
         dom.sumXpBanner.textContent = xpRes.leveledUp
           ? `🎉 恭喜升級！獲得 +${xpRes.earnedXp} EXP，升上 Lv.${xpRes.newLevel} ${xpRes.newTitle}！`
-          : `✨ 獲得 +${xpRes.earnedXp} EXP！已計入全級排行榜！`;
+          : `✨ 獲得 +${xpRes.earnedXp} EXP！已計入全級排行榜及老師紀錄！`;
       }
     } else {
       dom.sumXpBanner.classList.remove('hidden');
-      dom.sumXpBanner.textContent = '💡 按頂部「👤 登入 / 紀錄」登入即可儲 EXP 升級並登上全級排行榜！';
+      dom.sumXpBanner.textContent = '💡 按頂部「👤 登入 / 紀錄」用學校戶口登入，即可儲 EXP 升級並登上全級排行榜！';
     }
   }
 }
@@ -971,7 +1007,43 @@ function micAnalysisLoop() {
   }
 }
 
-// ---- Grade Switching (P3–P6) & View Switching (Taiko / VexFlow Staff) ----
+// ---- Landing Portal (Step 1 Grade -> Step 2 Mode Hub -> Studio) ----
+function populatePortalMascots() {
+  document.querySelectorAll('.adv-mascot[data-mascot]').forEach((el) => {
+    const m = getMascotById(el.dataset.mascot);
+    el.innerHTML = m.svg;
+  });
+}
+
+function showPortalGradeStep() {
+  stopPlayback();
+  state.screen = 'portal';
+  dom.studioShell.classList.add('hidden');
+  dom.portalScreen.classList.remove('hidden');
+  dom.portalStepGrade.classList.remove('hidden');
+  dom.portalStepMode.classList.add('hidden');
+}
+
+function showPortalModeStep(gradeId) {
+  setGrade(gradeId);
+  const g = GRADES.find((x) => x.id === gradeId) || GRADES[1];
+  const m = getGradeMascot(gradeId);
+  dom.hubMascot.innerHTML = m.svg;
+  dom.hubGradeTitle.textContent = `${g.label} 牧童笛互動室`;
+  dom.hubGradeSub.textContent = `${g.subtitle} · 揀選你想練習嘅部分！`;
+  dom.portalStepGrade.classList.add('hidden');
+  dom.portalStepMode.classList.remove('hidden');
+}
+
+function enterStudio(mode) {
+  state.screen = 'studio';
+  dom.portalScreen.classList.add('hidden');
+  dom.studioShell.classList.remove('hidden');
+  setMode(mode);
+  requestAnimationFrame(() => recorder3D.resize());
+}
+
+// ---- Grade Switching (P3–P6) ----
 function setGrade(gradeId) {
   stopPlayback();
   state.grade = gradeId;
@@ -980,8 +1052,7 @@ function setGrade(gradeId) {
   dom.gradePills.forEach((p) => p.classList.toggle('active', p.dataset.grade === gradeId));
   dom.gradeSubtitle.textContent = `${g.label} · ${g.subtitle}`;
 
-  // Update brand mascot if guest (logged-in student keeps their chosen mascot!)
-  const activeStu = getActiveProfile();
+  const activeStu = getActiveStudent();
   const mascot = activeStu ? getMascotById(activeStu.mascotId) : getGradeMascot(gradeId);
   dom.brandMascot.innerHTML = mascot.svg;
 
@@ -991,59 +1062,59 @@ function setGrade(gradeId) {
   }
 }
 
-function setPlayView(view) {
-  state.playView = view;
-  const isTaiko = view === 'taiko';
-  dom.btnViewTaiko.classList.toggle('active', isTaiko);
-  dom.btnViewStaff.classList.toggle('active', !isTaiko);
-  dom.taikoLaneWrap.classList.toggle('hidden', !isTaiko);
-  dom.scoreScrollContainer.classList.toggle('hidden', isTaiko);
-
-  if (!isTaiko) {
-    const song = getActiveSong();
-    renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
-      labelMode: state.labelMode,
-      activeIndex: state.playNoteIndex,
-      results: state.playResults,
-    });
-  }
-  recorder3D.resize();
-}
-
-// ---- Optional Student Profile, Leveling & Practice History Modal ----
+// ---- School Roster Login (No Self-Registration) & Teacher Login ----
 function refreshStudentProfileUI() {
-  const stu = getActiveProfile();
+  const ses = getSession();
+  const isTeacher = isTeacherLoggedIn();
+  dom.btnTeacherDash.classList.toggle('hidden', !isTeacher);
+  dom.btnPortalTeacher.classList.toggle('hidden', !isTeacher);
+
+  if (isTeacher) {
+    dom.btnStudentProfile.classList.add('logged-in');
+    dom.profileChipText.textContent = '👩‍🏫 老師已登入';
+    dom.btnPortalLogin.textContent = '👩‍🏫 音樂科老師';
+    return;
+  }
+
+  const stu = getActiveStudent();
   if (stu) {
     const lv = getLevelInfo(stu.xp || 0);
     const m = getMascotById(stu.mascotId);
     dom.brandMascot.innerHTML = m.svg;
     dom.btnStudentProfile.classList.add('logged-in');
-    dom.profileChipText.textContent = `${stu.name} · Lv.${lv.level}`;
+    dom.profileChipText.textContent = `${stu.className} ${stu.name} · Lv.${lv.level}`;
+    dom.btnPortalLogin.textContent = `🎓 ${stu.className} ${stu.name} (Lv.${lv.level})`;
   } else {
     const m = getGradeMascot(state.grade);
     dom.brandMascot.innerHTML = m.svg;
     dom.btnStudentProfile.classList.remove('logged-in');
     dom.profileChipText.textContent = '👤 登入 / 紀錄';
+    dom.btnPortalLogin.textContent = '👤 登入戶口';
   }
 }
 
-function renderMascotPicker() {
-  dom.mascotPicker.innerHTML = '';
-  MASCOTS.forEach((m) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `mascot-opt ${state.selectedMascotId === m.id ? 'active' : ''}`;
-    btn.innerHTML = `${m.svg}<span>${m.name}</span>`;
-    btn.addEventListener('click', () => {
-      state.selectedMascotId = m.id;
-      renderMascotPicker();
-    });
-    dom.mascotPicker.appendChild(btn);
-  });
+function populateRosterDropdown(gradeId) {
+  const list = getRosterForGrade(gradeId);
+  dom.stuRosterSelect.innerHTML = list
+    .map((s) => `<option value="${s.id}">${s.id} · ${s.className} ${s.name}</option>`)
+    .join('');
+}
+
+function setLoginRoleTab(role) {
+  const isStu = role === 'student';
+  dom.btnRoleStudent.classList.toggle('active', isStu);
+  dom.btnRoleTeacher.classList.toggle('active', !isStu);
+  dom.loginStudentPane.classList.toggle('hidden', !isStu);
+  dom.loginTeacherPane.classList.toggle('hidden', isStu);
 }
 
 function openStudentModal() {
-  const stu = getActiveProfile();
+  if (isTeacherLoggedIn()) {
+    openTeacherDashboard();
+    return;
+  }
+
+  const stu = getActiveStudent();
   dom.studentModal.classList.remove('hidden');
 
   if (stu) {
@@ -1056,7 +1127,7 @@ function openStudentModal() {
     const records = stu.records || [];
 
     dom.histMascot.innerHTML = m.svg;
-    dom.histName.textContent = `${stu.name}  ${lv.badge} Lv.${lv.level} ${lv.title}`;
+    dom.histName.textContent = `${stu.className} ${stu.name}  ${lv.badge} Lv.${lv.level} ${lv.title}`;
     dom.histGradeBadge.textContent = `${g.label} · 總分 ${stu.totalScore || 0} · 完成 ${records.length} 次評分`;
     dom.histXpFill.style.width = `${lv.pct}%`;
     dom.histXpText.textContent = lv.xpToNext > 0 ? `${lv.xp} EXP (差 ${lv.xpToNext} 升級)` : `${lv.xp} EXP (滿級!)`;
@@ -1078,30 +1149,9 @@ function openStudentModal() {
   } else {
     dom.modalHistoryView.classList.add('hidden');
     dom.modalLoginView.classList.remove('hidden');
+    setLoginRoleTab('student');
     dom.stuGradeSelect.value = state.grade;
-    renderMascotPicker();
-
-    const all = loadAllProfiles();
-    if (all.length > 0) {
-      dom.quickProfilesWrap.classList.remove('hidden');
-      dom.quickProfilesList.innerHTML = '';
-      all.slice(0, 6).forEach((p) => {
-        const lv = getLevelInfo(p.xp || 0);
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'quick-stu-btn';
-        b.textContent = `${p.name} (Lv.${lv.level})`;
-        b.addEventListener('click', () => {
-          setActiveProfileId(p.id);
-          setGrade(p.grade);
-          refreshStudentProfileUI();
-          openStudentModal();
-        });
-        dom.quickProfilesList.appendChild(b);
-      });
-    } else {
-      dom.quickProfilesWrap.classList.add('hidden');
-    }
+    populateRosterDropdown(state.grade);
   }
 }
 
@@ -1109,14 +1159,19 @@ function closeStudentModal() {
   dom.studentModal.classList.add('hidden');
 }
 
-// ---- Full-Grade Leaderboard Modal (全級排行榜) ----
+// ---- Real-Data-Only Full-Grade Leaderboard Modal (全級排行榜) ----
 function renderLeaderboardForGrade(gradeId) {
   dom.lbTabs.forEach((t) => t.classList.toggle('active', t.dataset.lbGrade === gradeId));
   const entries = getGradeLeaderboard(gradeId);
+
+  if (!entries.length) {
+    dom.lbPodium.innerHTML = '';
+    dom.lbList.innerHTML = '<p class="modal-note" style="text-align:center;">🏆 本級暫時未有真實吹奏評分紀錄！<br/>同學用學校戶口登入並完成「🎤 自己吹奏評分」後，就會即時登上全級排行榜！</p>';
+    return;
+  }
+
   const top3 = entries.slice(0, 3);
   const medals = ['🥇', '🥈', '🥉'];
-
-  // Podium order: 2nd, 1st, 3rd (if 3 exist)
   const podiumOrder = top3.length === 3 ? [top3[1], top3[0], top3[2]] : top3;
   const podiumRanks = top3.length === 3 ? [2, 1, 3] : top3.map((_, i) => i + 1);
 
@@ -1160,6 +1215,96 @@ function closeLeaderboardModal() {
   dom.leaderboardModal.classList.add('hidden');
 }
 
+// ---- Teacher Analytics Dashboard (老師數據分析後台) ----
+function renderTeacherDashboard(gradeFilter = 'all') {
+  state.teacherFilterGrade = gradeFilter;
+  dom.tdGradeTabs.forEach((t) => t.classList.toggle('active', t.dataset.tdGrade === gradeFilter));
+
+  const data = getTeacherAnalytics(gradeFilter);
+  const hardestNote = data.difficultNotes[0] ? `${data.difficultNotes[0].noteName} (${data.difficultNotes[0].accPct}%)` : '暫無數據';
+  const weakestSong = data.weakSongs[0] ? data.weakSongs[0].title : '暫無數據';
+
+  dom.tdKpiRow.innerHTML = `
+    <div class="td-kpi"><span>已練習學生</span><strong>${data.activeStudentCount} / ${data.rosterCount}</strong></div>
+    <div class="td-kpi"><span>總評分次數</span><strong>${data.totalSessions}</strong></div>
+    <div class="td-kpi"><span>平均音準</span><strong>${data.avgClassPitch !== null ? `${data.avgClassPitch}%` : '--'}</strong></div>
+    <div class="td-kpi"><span>最需加強音符</span><strong style="color:#e11d48; font-size:16px;">${hardestNote}</strong></div>
+  `;
+
+  if (!data.difficultNotes.length) {
+    dom.tdNotesList.innerHTML = '<p class="modal-note">暫未收集到學生吹奏音準數據。當學生登入完成「自己吹奏評分」後，系統會自動分析邊粒音最難吹！</p>';
+  } else {
+    dom.tdNotesList.innerHTML = data.difficultNotes.slice(0, 6).map((n) => {
+      const cls = n.accPct >= 80 ? 'good' : (n.accPct >= 55 ? 'mid' : '');
+      return `
+        <div class="td-bar-item">
+          <div class="td-bar-head">
+            <span>${n.fullLabel} (${n.noteName}) · <em style="color:#64748b; font-style:normal;">${n.issue}</em></span>
+            <span>${n.accPct}% (${n.attempts}次)</span>
+          </div>
+          <div class="td-bar-track"><div class="td-bar-fill ${cls}" style="width:${n.accPct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (!data.weakSongs.length) {
+    dom.tdSongsList.innerHTML = `<p class="modal-note">暫未有樂曲表現數據（目前最弱曲目：${weakestSong}）。</p>`;
+  } else {
+    dom.tdSongsList.innerHTML = data.weakSongs.map((s) => {
+      const cls = s.avgPitch >= 80 ? 'good' : (s.avgPitch >= 55 ? 'mid' : '');
+      return `
+        <div class="td-bar-item">
+          <div class="td-bar-head">
+            <span>${s.title} (${s.attempts}次)</span>
+            <span>音準 ${s.avgPitch}% · 均分 ${s.avgScore}</span>
+          </div>
+          <div class="td-bar-track"><div class="td-bar-fill ${cls}" style="width:${s.avgPitch}%"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  dom.tdStudentTbody.innerHTML = data.studentRows.map((r) => `
+    <tr>
+      <td><code>${r.id}</code></td>
+      <td><strong>${r.className} ${r.name}</strong></td>
+      <td>Lv.${r.level} ${r.title}</td>
+      <td>${r.sessions}</td>
+      <td>${r.avgPitch !== null ? `${r.avgPitch}%` : '--'}</td>
+      <td><strong>${r.totalScore.toLocaleString()}</strong></td>
+      <td style="color:#e11d48; font-weight:700;">${r.weakestNote}</td>
+      <td>${r.latestDate}</td>
+    </tr>
+  `).join('');
+}
+
+function openTeacherDashboard() {
+  dom.teacherModal.classList.remove('hidden');
+  renderTeacherDashboard(state.teacherFilterGrade);
+}
+
+function closeTeacherDashboard() {
+  dom.teacherModal.classList.add('hidden');
+}
+
+function exportTeacherCsv() {
+  const data = getTeacherAnalytics(state.teacherFilterGrade);
+  const header = ['學生編號', '班別', '姓名', '年級', '等級', '稱號', '練習次數', '平均音準%', '總分', '較弱音符', '最近練習'];
+  const rows = data.studentRows.map((r) => [
+    r.id, r.className, r.name, r.grade.toUpperCase(), `Lv.${r.level}`, r.title,
+    r.sessions, r.avgPitch ?? '', r.totalScore, r.weakestNote, r.latestDate,
+  ]);
+  const csv = '\uFEFF' + [header, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `牧童笛學生進度_${state.teacherFilterGrade}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // ---- Mode Switching & Event Wiring ----
 function setMode(mode) {
   stopPlayback();
@@ -1185,7 +1330,6 @@ function setMode(mode) {
   } else if (mode === 'play') {
     renderSongList();
     loadSelectedSong();
-    setPlayView(state.playView);
   }
 }
 
@@ -1231,7 +1375,22 @@ function stopBlowing() {
   synth.stopNote(false);
 }
 
-// Bind all UI controls
+// ---- Bind All UI Controls ----
+dom.portalGradeCards.forEach((card) => {
+  card.addEventListener('click', () => showPortalModeStep(card.dataset.portalGrade));
+});
+
+dom.portalModeCards.forEach((card) => {
+  card.addEventListener('click', () => enterStudio(card.dataset.portalMode));
+});
+
+dom.btnHubBack.addEventListener('click', showPortalGradeStep);
+dom.btnGoHome.addEventListener('click', showPortalGradeStep);
+dom.btnPortalLogin.addEventListener('click', openStudentModal);
+dom.btnPortalLb.addEventListener('click', openLeaderboardModal);
+dom.btnPortalTeacher.addEventListener('click', openTeacherDashboard);
+dom.btnTeacherDash.addEventListener('click', openTeacherDashboard);
+
 dom.tabs.forEach((tab) => {
   tab.addEventListener('click', () => setMode(tab.dataset.mode));
 });
@@ -1239,9 +1398,6 @@ dom.tabs.forEach((tab) => {
 dom.gradePills.forEach((pill) => {
   pill.addEventListener('click', () => setGrade(pill.dataset.grade));
 });
-
-dom.btnViewTaiko.addEventListener('click', () => setPlayView('taiko'));
-dom.btnViewStaff.addEventListener('click', () => setPlayView('staff'));
 
 dom.btnLeaderboard.addEventListener('click', openLeaderboardModal);
 dom.btnLbClose.addEventListener('click', closeLeaderboardModal);
@@ -1252,30 +1408,60 @@ dom.lbTabs.forEach((tab) => {
   tab.addEventListener('click', () => renderLeaderboardForGrade(tab.dataset.lbGrade));
 });
 
+// Roster Login & Teacher Login events
 dom.btnStudentProfile.addEventListener('click', openStudentModal);
 dom.btnModalClose.addEventListener('click', closeStudentModal);
 dom.btnStuGuest.addEventListener('click', closeStudentModal);
 dom.studentModal.addEventListener('click', (e) => {
   if (e.target === dom.studentModal) closeStudentModal();
 });
+dom.btnRoleStudent.addEventListener('click', () => setLoginRoleTab('student'));
+dom.btnRoleTeacher.addEventListener('click', () => setLoginRoleTab('teacher'));
+dom.stuGradeSelect.addEventListener('change', () => populateRosterDropdown(dom.stuGradeSelect.value));
 
 dom.btnStuLoginSubmit.addEventListener('click', () => {
-  const name = dom.stuNameInput.value.trim();
-  if (!name) {
-    alert('請輸入班別及姓名（例如：4A 陳小明），或者按「免登入直接吹奏」！');
+  const stuId = dom.stuRosterSelect.value;
+  const stu = loginStudentFromRoster(stuId);
+  if (!stu) {
+    alert('請選擇學校名單內嘅學生戶口！');
     return;
   }
-  const grade = dom.stuGradeSelect.value;
-  loginOrCreateProfile({ name, grade, mascotId: state.selectedMascotId });
-  setGrade(grade);
+  setGrade(stu.grade);
   refreshStudentProfileUI();
   closeStudentModal();
 });
 
+dom.btnTeacherLoginSubmit.addEventListener('click', () => {
+  const ok = loginTeacher(dom.teacherPassInput.value);
+  if (!ok) {
+    alert('老師密碼不正確（預設密碼為 1234）');
+    return;
+  }
+  dom.teacherPassInput.value = '';
+  refreshStudentProfileUI();
+  closeStudentModal();
+  openTeacherDashboard();
+});
+
 dom.btnStuLogout.addEventListener('click', () => {
-  setActiveProfileId(null);
+  logoutSession();
   refreshStudentProfileUI();
   openStudentModal();
+});
+
+// Teacher Analytics Dashboard events
+dom.btnTeacherClose.addEventListener('click', closeTeacherDashboard);
+dom.teacherModal.addEventListener('click', (e) => {
+  if (e.target === dom.teacherModal) closeTeacherDashboard();
+});
+dom.tdGradeTabs.forEach((t) => {
+  t.addEventListener('click', () => renderTeacherDashboard(t.dataset.tdGrade));
+});
+dom.btnExportCsv.addEventListener('click', exportTeacherCsv);
+dom.btnTeacherLogout.addEventListener('click', () => {
+  logoutSession();
+  refreshStudentProfileUI();
+  closeTeacherDashboard();
 });
 
 dom.btnSysBaroque.addEventListener('click', () => setSystem('baroque'));
@@ -1357,6 +1543,7 @@ dom.speedButtons.forEach((btn) => {
 const KEY_TO_HOLE = { v: 0, f: 1, d: 2, s: 3, j: 4, k: 5, l: 6, ';': 7 };
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (state.screen !== 'studio') return;
   if (e.code === 'Space') {
     e.preventDefault();
     startBlowing();
@@ -1372,9 +1559,11 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space') stopBlowing();
 });
 
-// ---- Initial Boot ----
-const existingStu = getActiveProfile();
+// ---- Initial Boot (Starts on Lively Grade Selection Portal!) ----
+populatePortalMascots();
+const existingStu = getActiveStudent();
 setGrade(existingStu ? existingStu.grade : 'p4');
 refreshStudentProfileUI();
-selectNote('D4', { playSound: false }); // Start on Grade 4 featured new note D!
+selectNote('D4', { playSound: false });
+showPortalGradeStep();
 micAnalysisLoop();
