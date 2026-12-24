@@ -245,9 +245,77 @@ export function addPracticeRecord(record) {
   };
 }
 
+const SONG_CHAMPIONS_KEY = 'recorder_studio_song_champions_v1';
+
+function loadChampions() {
+  try {
+    const raw = localStorage.getItem(SONG_CHAMPIONS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveChampions(map) {
+  try {
+    localStorage.setItem(SONG_CHAMPIONS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function getSongBestForActiveProfile(songId) {
   const stu = getActiveStudent();
   return stu?.songBests?.[songId] || null;
+}
+
+/**
+ * Returns the highest-scoring challenger record for a given songId
+ * across all recorded attempts (zero fake data; null if unchallenged).
+ */
+export function getSongChampion(songId) {
+  const store = loadStore();
+  let best = loadChampions()[songId] || null;
+
+  for (const s of SCHOOL_ROSTER) {
+    const sb = store[s.id]?.songBests?.[songId];
+    if (!sb) continue;
+    if (!best || sb.score > best.score) {
+      best = {
+        holderName: `${s.className} ${s.name}`,
+        score: sb.score,
+        rank: sb.rank,
+        pitchPct: sb.pitchPct,
+        date: sb.date || '',
+      };
+    }
+  }
+  return best;
+}
+
+/**
+ * Updates the song's all-time high-score holder if the new score beats the existing record.
+ * Returns { isNewRecord, champion }.
+ */
+export function recordSongChampionIfHigher(songId, { holderName, score, rank, pitchPct }) {
+  if (!songId || !score || score <= 0) {
+    return { isNewRecord: false, champion: getSongChampion(songId) };
+  }
+  const current = getSongChampion(songId);
+  if (!current || score > current.score) {
+    const next = {
+      holderName: holderName || '挑戰者',
+      score,
+      rank,
+      pitchPct,
+      date: new Date().toLocaleDateString('zh-HK'),
+    };
+    const all = loadChampions();
+    all[songId] = next;
+    saveChampions(all);
+    return { isNewRecord: true, champion: next };
+  }
+  return { isNewRecord: false, champion: current };
 }
 
 /**

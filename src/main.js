@@ -29,6 +29,8 @@ import {
   getActiveStudent,
   addPracticeRecord,
   getSongBestForActiveProfile,
+  getSongChampion,
+  recordSongChampionIfHigher,
   getGradeLeaderboard,
   getTeacherAnalytics,
 } from './utils/studentProfiles.js';
@@ -259,6 +261,9 @@ const dom = {
   trXpMsg: document.getElementById('tr-xp-msg'),
   trXpLevel: document.getElementById('tr-xp-level'),
   trXpFill: document.getElementById('tr-xp-fill'),
+  trChampionBox: document.getElementById('tr-champion-box'),
+  trChampionBadge: document.getElementById('tr-champion-badge'),
+  trChampionText: document.getElementById('tr-champion-text'),
 
   // Live meters
   readoutTarget: document.getElementById('readout-target'),
@@ -535,8 +540,12 @@ function renderSongList() {
 
   allEntries.forEach((s) => {
     const best = getSongBestForActiveProfile(s.id);
+    const champ = getSongChampion(s.id);
     const stars = STAR_MAP[s.difficulty] || '★★★☆☆';
-    const bestHtml = best ? `<span class="taiko-best-pill">最佳 ${best.rank} · ${best.score}</span>` : '';
+    const bestHtml = best ? `<span class="taiko-best-pill">個人最佳 ${best.rank} · ${best.score}</span>` : '';
+    const champHtml = champ
+      ? `<div class="taiko-champion-line">👑 最高紀錄：${champ.holderName} · ${champ.score.toLocaleString()} 分 (${champ.rank})</div>`
+      : `<div class="taiko-champion-line empty">👑 最高紀錄：虛位以待</div>`;
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -545,7 +554,10 @@ function renderSongList() {
       <div>
         <span class="song-card-title">${s.title}${bestHtml}</span>
         <span class="song-card-sub">${s.subtitle}</span>
-        <span class="taiko-stars">${stars}</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
+          <span class="taiko-stars">${stars}</span>
+          ${champHtml}
+        </div>
       </div>
       <span class="song-diff">${s.difficulty}</span>
     `;
@@ -862,6 +874,15 @@ function finishPlayback() {
       dom.sumXpBanner.textContent = '💡 請點選頂部「👤 登入 / 紀錄」使用學校戶口登入，即可累積 EXP 升級並登上全級排行榜！';
     }
 
+    const holderName = activeStu ? `${activeStu.className} ${activeStu.name}` : '匿名挑戰者';
+    const champResult = recordSongChampionIfHigher(song.id, {
+      holderName,
+      score: taikoLane.score,
+      rank,
+      pitchPct,
+    });
+    renderSongList();
+
     openTaikoResultModal({
       song,
       rank,
@@ -872,11 +893,12 @@ function finishPlayback() {
       soul: Math.round(taikoLane.soul),
       comment: dom.sumComment.textContent,
       xpRes,
+      champResult,
     });
   }
 }
 
-function openTaikoResultModal({ song, rank, score, pitchPct, maxCombo, counts, soul, comment, xpRes }) {
+function openTaikoResultModal({ song, rank, score, pitchPct, maxCombo, counts, soul, comment, xpRes, champResult }) {
   if (!dom.taikoResultModal) return;
 
   dom.trTitle.textContent = song ? song.title : '牧童笛樂曲';
@@ -910,6 +932,17 @@ function openTaikoResultModal({ song, rank, score, pitchPct, maxCombo, counts, s
   dom.trCntMiss.textContent = String(counts?.miss || 0);
   dom.trCombo.textContent = String(maxCombo);
   dom.trPitch.textContent = `${pitchPct}%`;
+
+  // Song High-Score Champion Strip
+  const champ = champResult?.champion || (song ? getSongChampion(song.id) : null);
+  const isNewRec = Boolean(champResult?.isNewRecord);
+  if (dom.trChampionBox) {
+    dom.trChampionBox.classList.toggle('new-record', isNewRec);
+    dom.trChampionBadge.textContent = isNewRec ? '🔥 刷新最高紀錄！' : '👑 最高紀錄保持者';
+    dom.trChampionText.textContent = champ
+      ? `${champ.holderName} · ${champ.score.toLocaleString()} 分 (${champ.rank})`
+      : '虛位以待';
+  }
 
   if (xpRes && activeStu) {
     const lvl = getLevelInfo(activeStu.xp);
