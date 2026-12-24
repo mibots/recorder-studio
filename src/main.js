@@ -6,7 +6,7 @@ import {
   matchFingeringToNote,
   formatNoteLabel,
 } from './data/fingerings.js';
-import { SONGS, parseCustomScore } from './data/songs.js';
+import { GRADES, SONGS, parseCustomScore } from './data/songs.js';
 import { Recorder3DScene } from './scene/recorder3D.js';
 import { RecorderSynth } from './audio/recorderSynth.js';
 import { PitchAnalyzer } from './audio/pitchAnalyzer.js';
@@ -15,10 +15,27 @@ import {
   computeScoreLayout,
   renderScrollingScore,
 } from './ui/staffRenderer.js';
+import { TaikoGameLane } from './ui/taikoLane.js';
+import {
+  MASCOTS,
+  getLevelInfo,
+  getMascotById,
+  getGradeMascot,
+  loadAllProfiles,
+  getActiveProfile,
+  setActiveProfileId,
+  loginOrCreateProfile,
+  addPracticeRecord,
+  getSongBestForActiveProfile,
+  getGradeLeaderboard,
+} from './utils/studentProfiles.js';
 
 // ---- Application State ----
 const state = {
+  grade: 'p4', // 'p3' | 'p4' | 'p5' | 'p6'
   mode: 'learn', // 'learn' | 'quiz' | 'play'
+  playView: 'taiko', // 'taiko' | 'staff'
+  playSessionMode: 'demo', // 'demo' | 'grade'
   system: 'baroque', // 'baroque' | 'german'
   labelMode: 'pitch', // 'pitch' | 'solfege' | 'both'
   selectedNoteId: 'G4',
@@ -28,6 +45,7 @@ const state = {
   micActive: false,
   micFollow3D: true,
   lastMicFollowNoteId: null,
+  selectedMascotId: 'bear',
 
   // Quiz state
   quizTargetId: 'E4',
@@ -59,6 +77,8 @@ const recorder3D = new Recorder3DScene(
   }
 );
 
+const taikoLane = new TaikoGameLane(document.getElementById('taiko-canvas'));
+
 // ---- DOM References ----
 const dom = {
   tabs: document.querySelectorAll('.mode-tab'),
@@ -67,6 +87,12 @@ const dom = {
     quiz: document.getElementById('panel-quiz'),
     play: document.getElementById('panel-play'),
   },
+  brandMascot: document.getElementById('brand-mascot'),
+  gradeSubtitle: document.getElementById('grade-subtitle'),
+  gradePills: document.querySelectorAll('.grade-pill'),
+  btnStudentProfile: document.getElementById('btn-student-profile'),
+  profileChipText: document.getElementById('profile-chip-text'),
+
   btnMicQuick: document.getElementById('btn-mic-quick'),
   micBtnLabel: document.getElementById('mic-btn-label'),
   btnMicFollow: document.getElementById('btn-mic-follow'),
@@ -120,28 +146,61 @@ const dom = {
   quizLeftBtns: document.getElementById('quiz-left-btns'),
   quizRightBtns: document.getElementById('quiz-right-btns'),
 
-  // Play-Along & Analyzer
+  // Play-Along, Taiko & Analyzer
   songList: document.getElementById('song-list'),
   customScoreBox: document.getElementById('custom-score-box'),
   customScoreInput: document.getElementById('custom-score-input'),
   btnApplyCustom: document.getElementById('btn-apply-custom'),
   songFocusTip: document.getElementById('song-focus-tip'),
-  btnPlayStart: document.getElementById('btn-play-start'),
+  btnPlayDemo: document.getElementById('btn-play-demo'),
+  btnPlayGrade: document.getElementById('btn-play-grade'),
   btnPlayStop: document.getElementById('btn-play-stop'),
-  chkGuideSynth: document.getElementById('chk-guide-synth'),
   chkCountin: document.getElementById('chk-countin'),
-  chkMicGrade: document.getElementById('chk-mic-grade'),
+  chkMetronome: document.getElementById('chk-metronome'),
   speedButtons: document.querySelectorAll('#speed-selector .seg-btn'),
+  btnViewTaiko: document.getElementById('btn-view-taiko'),
+  btnViewStaff: document.getElementById('btn-view-staff'),
+  taikoLaneWrap: document.getElementById('taiko-lane-wrap'),
   scoreDrawer: document.getElementById('score-drawer'),
   scoreActiveTitle: document.getElementById('score-active-title'),
   scoreLiveTip: document.getElementById('score-live-tip'),
   scoreProgressBadge: document.getElementById('score-progress-badge'),
   scoreScrollContainer: document.getElementById('score-scroll-container'),
   playSummary: document.getElementById('play-summary'),
+  sumRank: document.getElementById('sum-rank'),
+  sumScore: document.getElementById('sum-score'),
   sumPitch: document.getElementById('sum-pitch'),
-  sumRhythm: document.getElementById('sum-rhythm'),
-  sumCount: document.getElementById('sum-count'),
+  sumCombo: document.getElementById('sum-combo'),
   sumComment: document.getElementById('sum-comment'),
+  sumXpBanner: document.getElementById('sum-xp-banner'),
+
+  // Student Modal
+  studentModal: document.getElementById('student-modal'),
+  btnModalClose: document.getElementById('btn-modal-close'),
+  modalLoginView: document.getElementById('modal-login-view'),
+  modalHistoryView: document.getElementById('modal-history-view'),
+  stuGradeSelect: document.getElementById('stu-grade-select'),
+  stuNameInput: document.getElementById('stu-name-input'),
+  mascotPicker: document.getElementById('mascot-picker'),
+  quickProfilesWrap: document.getElementById('quick-profiles-wrap'),
+  quickProfilesList: document.getElementById('quick-profiles-list'),
+  btnStuLoginSubmit: document.getElementById('btn-stu-login-submit'),
+  btnStuGuest: document.getElementById('btn-stu-guest'),
+  histMascot: document.getElementById('hist-mascot'),
+  histName: document.getElementById('hist-name'),
+  histGradeBadge: document.getElementById('hist-grade-badge'),
+  histXpFill: document.getElementById('hist-xp-fill'),
+  histXpText: document.getElementById('hist-xp-text'),
+  btnStuLogout: document.getElementById('btn-stu-logout'),
+  histRecordsList: document.getElementById('hist-records-list'),
+
+  // Full-Grade Leaderboard Modal
+  btnLeaderboard: document.getElementById('btn-leaderboard'),
+  leaderboardModal: document.getElementById('leaderboard-modal'),
+  btnLbClose: document.getElementById('btn-lb-close'),
+  lbTabs: document.querySelectorAll('.lb-tab'),
+  lbPodium: document.getElementById('lb-podium'),
+  lbList: document.getElementById('lb-list'),
 
   // Live meters
   readoutTarget: document.getElementById('readout-target'),
@@ -393,10 +452,19 @@ function markQuizCorrect(reason) {
 let currentLayout = null;
 let playbackTimers = [];
 
+function getSongsForCurrentGrade() {
+  return SONGS.filter((s) => s.grade === state.grade);
+}
+
 function renderSongList() {
   dom.songList.innerHTML = '';
+  const gradeSongs = getSongsForCurrentGrade();
+  if (!gradeSongs.some((s) => s.id === state.selectedSongId) && state.selectedSongId !== 'custom-score') {
+    state.selectedSongId = gradeSongs[0]?.id || SONGS[0].id;
+  }
+
   const allEntries = [
-    ...SONGS,
+    ...gradeSongs,
     {
       id: 'custom-score',
       title: '自訂課堂樂譜',
@@ -405,14 +473,21 @@ function renderSongList() {
     },
   ];
 
+  const STAR_MAP = { '小三入門': '★☆☆☆☆', '基礎暖身': '★★☆☆☆', '指法專練': '★★★☆☆', '小四核心': '★★★☆☆', '小四解難': '★★★★☆', '小五預留': '★★★★☆', '小六預留': '★★★★★', '自訂': '★ 自訂' };
+
   allEntries.forEach((s) => {
+    const best = getSongBestForActiveProfile(s.id);
+    const stars = STAR_MAP[s.difficulty] || '★★★☆☆';
+    const bestHtml = best ? `<span class="taiko-best-pill">最佳 ${best.rank} · ${best.score}</span>` : '';
+
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `song-card ${state.selectedSongId === s.id ? 'active' : ''}`;
+    btn.className = `song-card taiko-card ${state.selectedSongId === s.id ? 'active' : ''}`;
     btn.innerHTML = `
       <div>
-        <span class="song-card-title">${s.title}</span>
+        <span class="song-card-title">${s.title}${bestHtml}</span>
         <span class="song-card-sub">${s.subtitle}</span>
+        <span class="taiko-stars">${stars}</span>
       </div>
       <span class="song-diff">${s.difficulty}</span>
     `;
@@ -435,6 +510,8 @@ function loadSelectedSong() {
   state.playNoteIndex = -1;
   state.playResults = [];
   currentLayout = computeScoreLayout(song);
+  taikoLane.loadSong(song, state.labelMode);
+
   dom.songFocusTip.textContent = song.focusTip;
   dom.scoreActiveTitle.textContent = `${song.title}（${song.defaultBpm} BPM）`;
   dom.scoreLiveTip.textContent = song.focusTip;
@@ -460,10 +537,17 @@ function clearPlaybackTimers() {
 }
 
 function finalizeCurrentNoteEvaluation(noteIndex) {
-  if (noteIndex < 0 || !state.micActive || !dom.chkMicGrade.checked) return;
+  if (noteIndex < 0) return;
+  if (state.playSessionMode !== 'grade') {
+    taikoLane.recordJudgment(noteIndex, 'demo');
+    return;
+  }
+  if (!state.micActive) return;
+
   const samples = state.playNoteSamples;
   if (!samples.length) {
     state.playResults[noteIndex] = { status: 'wrong', cents: 0, rhythmMs: null };
+    taikoLane.recordJudgment(noteIndex, 'wrong', 0, 0);
     return;
   }
   // Median cents across samples
@@ -480,28 +564,40 @@ function finalizeCurrentNoteEvaluation(noteIndex) {
     : 0;
 
   state.playResults[noteIndex] = { status, cents: medianCents, rhythmMs };
+  taikoLane.recordJudgment(noteIndex, status, medianCents, rhythmMs);
 }
 
-async function startPlayback() {
+/**
+ * Start Play-Along in either:
+ *  - 'demo':  🎧 示範吹奏 (Synthesizer melody + 3D hands + Taiko/Staff playhead)
+ *  - 'grade': 🎤 自己吹奏評分 (Live mic grading + Count-in + Metronome + Taiko judgments + Save record)
+ */
+async function startPlayback(sessionMode = 'demo') {
   stopPlayback();
   const song = getActiveSong();
   if (!song || !song.notes.length) return;
 
-  // Auto-start mic if user ticked 麥克風評分
-  if (dom.chkMicGrade.checked && !state.micActive) {
-    await toggleMic(true);
+  state.playSessionMode = sessionMode;
+  const isGradeMode = sessionMode === 'grade';
+
+  // In Self-Play Grading mode, automatically activate microphone!
+  if (isGradeMode && !state.micActive) {
+    const ok = await toggleMic(true);
+    if (!ok) return;
   }
 
   state.isPlaying = true;
   state.playResults = [];
   state.playNoteIndex = -1;
-  dom.btnPlayStart.disabled = true;
+  dom.btnPlayDemo.disabled = true;
+  dom.btnPlayGrade.disabled = true;
   dom.btnPlayStop.disabled = false;
   dom.playSummary.classList.add('hidden');
   dom.scoreDrawer.classList.remove('hidden');
 
   const beatMs = (60000 / song.defaultBpm) / state.speed;
   let offsetMs = 0;
+  let countInBeats = 0;
 
   // Classroom Count-in ("① 點笛 → ② 點笛 → ③ 點笛 → ① 點笛 → ② 吸氣")
   if (dom.chkCountin.checked) {
@@ -519,12 +615,15 @@ async function startPlayback() {
           { label: '③ 點笛', accent: false, breath: false },
           { label: '④ 吸氣', accent: false, breath: true },
         ];
+    countInBeats = steps.length;
 
     dom.countinOverlay.classList.remove('hidden');
     dom.countinPills.innerHTML = steps
       .map((st, idx) => `<span class="countin-pill ${st.breath ? 'breath' : ''}" id="ci-pill-${idx}">${st.label}</span>`)
       .join('');
-    dom.countinCaption.textContent = '留意領袖以左手食指點笛打拍子，吸氣後一齊吹奏！';
+    dom.countinCaption.textContent = isGradeMode
+      ? '🎤 預備自己吹奏評分！跟住點笛數拍，吸氣後開始～'
+      : '🎧 示範吹奏即將開始，留意 3D 第一視角手指轉換！';
 
     steps.forEach((st, idx) => {
       const t = setTimeout(() => {
@@ -550,6 +649,22 @@ async function startPlayback() {
     playbackTimers.push(hideTimer);
   }
 
+  // Launch smooth 60fps Taiko Game Lane synced to exact beat timeline!
+  taikoLane.start({ mode: sessionMode, speed: state.speed, countInBeats });
+
+  // Schedule gentle metronome beat clicks during Self-Play Grading if checked
+  const totalSongBeats = song.notes.reduce((sum, n) => sum + n.beats, 0);
+  if (isGradeMode && dom.chkMetronome.checked) {
+    const beatsPerBar = song.timeSig?.[0] || 4;
+    for (let b = 0; b < Math.ceil(totalSongBeats); b++) {
+      const mt = setTimeout(() => {
+        if (!state.isPlaying) return;
+        synth.playTap(b % beatsPerBar === 0);
+      }, offsetMs + b * beatMs);
+      playbackTimers.push(mt);
+    }
+  }
+
   // Schedule each note in the song
   song.notes.forEach((ev, idx) => {
     const noteObj = NOTE_BY_ID[ev.note];
@@ -570,9 +685,11 @@ async function startPlayback() {
         recorder3D.setBlowing(true);
         updateThumbBadge(holes[0]);
 
-        if (dom.chkGuideSynth.checked) {
+        // Only play synth melody in Demo Play mode (keep Self-Play Grading clean for mic!)
+        if (!isGradeMode) {
           const isLegato = ev.tongue === '-' || Boolean(ev.slurEnd);
           synth.startNote(noteObj.freq, { legato: isLegato, volume: 0.34 });
+          taikoLane.recordJudgment(idx, 'demo');
         }
       }
 
@@ -580,17 +697,17 @@ async function startPlayback() {
       dom.scoreLiveTip.textContent = ev.tip || song.focusTip;
       updateTargetReadout();
 
-      renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
-        labelMode: state.labelMode,
-        activeIndex: idx,
-        results: state.playResults,
-      });
-
-      // Keep active note smoothly scrolled into view
-      const item = currentLayout.items[idx];
-      if (item) {
-        const targetScroll = Math.max(0, item.x - dom.scoreScrollContainer.clientWidth * 0.38);
-        dom.scoreScrollContainer.scrollLeft = targetScroll;
+      if (state.playView === 'staff') {
+        renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
+          labelMode: state.labelMode,
+          activeIndex: idx,
+          results: state.playResults,
+        });
+        const item = currentLayout.items[idx];
+        if (item) {
+          const targetScroll = Math.max(0, item.x - dom.scoreScrollContainer.clientWidth * 0.38);
+          dom.scoreScrollContainer.scrollLeft = targetScroll;
+        }
       }
     }, offsetMs);
     playbackTimers.push(startTimer);
@@ -599,7 +716,7 @@ async function startPlayback() {
     if (!ev.slurStart) {
       const releaseTimer = setTimeout(() => {
         if (!state.isPlaying) return;
-        if (dom.chkGuideSynth.checked) synth.stopNote(false);
+        if (!isGradeMode) synth.stopNote(false);
         recorder3D.setBlowing(false);
       }, offsetMs + Math.max(80, durMs - (ev.breathAfter ? 140 : 45)));
       playbackTimers.push(releaseTimer);
@@ -620,12 +737,14 @@ async function startPlayback() {
 function finishPlayback() {
   const song = getActiveSong();
   clearPlaybackTimers();
+  taikoLane.stop();
   synth.stopNote(false);
   recorder3D.setBlowing(false);
   dom.countinOverlay.classList.add('hidden');
   state.isPlaying = false;
   state.playNoteIndex = -1;
-  dom.btnPlayStart.disabled = false;
+  dom.btnPlayDemo.disabled = false;
+  dom.btnPlayGrade.disabled = false;
   dom.btnPlayStop.disabled = true;
 
   renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
@@ -634,37 +753,64 @@ function finishPlayback() {
     results: state.playResults,
   });
 
-  // Show evaluation summary if mic grading was active
+  // Show evaluation summary & save record if Self-Play Grading mode was used
   const graded = state.playResults.filter(Boolean);
-  if (graded.length > 0) {
+  if (state.playSessionMode === 'grade' && graded.length > 0) {
     const pitchOk = graded.filter((r) => r.status === 'ok').length;
-    const rhythmOk = graded.filter((r) => r.rhythmMs === null || Math.abs(r.rhythmMs) <= 180).length;
     const pitchPct = Math.round((pitchOk / graded.length) * 100);
-    const rhythmPct = Math.round((rhythmOk / graded.length) * 100);
+    const rank = taikoLane.getRank();
 
+    dom.sumRank.textContent = rank;
+    dom.sumScore.textContent = String(taikoLane.score);
     dom.sumPitch.textContent = `${pitchPct}%`;
-    dom.sumRhythm.textContent = `${rhythmPct}%`;
-    dom.sumCount.textContent = String(graded.length);
+    dom.sumCombo.textContent = String(taikoLane.maxCombo);
 
-    if (pitchPct >= 80 && rhythmPct >= 80) {
-      dom.sumComment.textContent = '表現非常出色！音準同入拍都好穩，可以試下加快速度或者挑戰下一首！';
-    } else if (pitchPct >= 55) {
-      dom.sumComment.textContent = '唔錯喎！睇下五線譜上面標示 ↑（偏高）或 ↓（偏低）嘅音，留意低音放輕氣息、高音按實半孔再練一次。';
+    if (rank === 'S' || rank === 'A') {
+      dom.sumComment.textContent = '🌟 太叻喇！音準同節拍都非常出色，你已經係小小牧人笛達人！';
+    } else if (rank === 'B') {
+      dom.sumComment.textContent = '👏 唔錯喎！留意五線譜／太鼓上面 ↑（偏高）或 ↓（偏低）嘅音，再試一次拎 S 級！';
     } else {
-      dom.sumComment.textContent = '建議先較慢去 0.6x 或 0.8x 練習，逐粒音對好 3D 手指位置同背面 0 號拇指孔，好快就會順手！';
+      dom.sumComment.textContent = '💪 繼續加油！先撳「🎧 示範吹奏」並較慢去 0.6x 或 0.8x 熟習指法，好快就會大幅進步！';
     }
     dom.playSummary.classList.remove('hidden');
+
+    // Save practice record & award XP to logged-in student's profile (if logged in)
+    const activeStu = getActiveProfile();
+    if (activeStu) {
+      const xpRes = addPracticeRecord({
+        songId: song.id,
+        songTitle: song.title,
+        grade: state.grade,
+        rank,
+        score: taikoLane.score,
+        pitchPct,
+        maxCombo: taikoLane.maxCombo,
+      });
+      refreshStudentProfileUI();
+      renderSongList();
+      if (xpRes) {
+        dom.sumXpBanner.classList.remove('hidden');
+        dom.sumXpBanner.textContent = xpRes.leveledUp
+          ? `🎉 恭喜升級！獲得 +${xpRes.earnedXp} EXP，升上 Lv.${xpRes.newLevel} ${xpRes.newTitle}！`
+          : `✨ 獲得 +${xpRes.earnedXp} EXP！已計入全級排行榜！`;
+      }
+    } else {
+      dom.sumXpBanner.classList.remove('hidden');
+      dom.sumXpBanner.textContent = '💡 按頂部「👤 登入 / 紀錄」登入即可儲 EXP 升級並登上全級排行榜！';
+    }
   }
 }
 
 function stopPlayback() {
   clearPlaybackTimers();
+  taikoLane.stop();
   synth.stopNote(true);
   recorder3D.setBlowing(false);
   dom.countinOverlay.classList.add('hidden');
   state.isPlaying = false;
   state.playNoteIndex = -1;
-  dom.btnPlayStart.disabled = false;
+  dom.btnPlayDemo.disabled = false;
+  dom.btnPlayGrade.disabled = false;
   dom.btnPlayStop.disabled = true;
 }
 
@@ -676,19 +822,19 @@ async function toggleMic(forceOn = null) {
       await analyzer.start();
       state.micActive = true;
       dom.btnMicQuick.classList.add('active');
-      dom.micBtnLabel.textContent = '即時偵測中';
+      dom.micBtnLabel.textContent = '偵測中';
       dom.liveBlowHud.classList.remove('hidden');
-      dom.chkMicGrade.checked = true;
+      return true;
     } catch (err) {
       alert('無法啟動麥克風，請確認瀏覽器已允許存取麥克風權限。');
-      dom.chkMicGrade.checked = false;
+      return false;
     }
   } else {
     analyzer.stop();
     state.micActive = false;
     state.lastMicFollowNoteId = null;
     dom.btnMicQuick.classList.remove('active');
-    dom.micBtnLabel.textContent = '即時偵測吹音';
+    dom.micBtnLabel.textContent = '即時吹音';
     dom.liveBlowHud.classList.add('hidden');
     dom.hudDetectedNote.textContent = '--';
     dom.hudDetectedHz.textContent = '等待吹奏…';
@@ -705,6 +851,7 @@ async function toggleMic(forceOn = null) {
     dom.meterRhythmText.className = 'meter-status';
     dom.meterRhythmNeedle.style.left = '50%';
     if (!state.isBlowing && !state.isPlaying) recorder3D.setBlowing(false);
+    return false;
   }
 }
 
@@ -714,8 +861,8 @@ function micAnalysisLoop() {
   requestAnimationFrame(micAnalysisLoop);
   if (!state.micActive) return;
 
-  // Judge pitch against target note during Play-Along or Quiz; otherwise against nearest blown note
-  const isGuidedEvaluation = (state.mode === 'play' && state.isPlaying) || state.mode === 'quiz';
+  // Judge pitch against target note during Self-Play Grading or Quiz; otherwise against nearest blown note
+  const isGuidedEvaluation = (state.mode === 'play' && state.isPlaying && state.playSessionMode === 'grade') || state.mode === 'quiz';
   const target = isGuidedEvaluation ? getTargetNoteForAnalyzer() : null;
   const sample = analyzer.sample(target);
 
@@ -789,8 +936,8 @@ function micAnalysisLoop() {
     }
   }
 
-  // Play-Along live recording
-  if (state.mode === 'play' && state.isPlaying && state.playNoteIndex >= 0) {
+  // Play-Along live recording (Self-Play Grading)
+  if (state.mode === 'play' && state.isPlaying && state.playSessionMode === 'grade' && state.playNoteIndex >= 0) {
     state.playNoteSamples.push({ cents: sample.cents, status });
 
     if (state.playNoteOnsetMs === null && (sample.isOnset || state.playNoteSamples.length === 1)) {
@@ -824,6 +971,195 @@ function micAnalysisLoop() {
   }
 }
 
+// ---- Grade Switching (P3–P6) & View Switching (Taiko / VexFlow Staff) ----
+function setGrade(gradeId) {
+  stopPlayback();
+  state.grade = gradeId;
+  const g = GRADES.find((x) => x.id === gradeId) || GRADES[1];
+
+  dom.gradePills.forEach((p) => p.classList.toggle('active', p.dataset.grade === gradeId));
+  dom.gradeSubtitle.textContent = `${g.label} · ${g.subtitle}`;
+
+  // Update brand mascot if guest (logged-in student keeps their chosen mascot!)
+  const activeStu = getActiveProfile();
+  const mascot = activeStu ? getMascotById(activeStu.mascotId) : getGradeMascot(gradeId);
+  dom.brandMascot.innerHTML = mascot.svg;
+
+  if (state.mode === 'play') {
+    renderSongList();
+    loadSelectedSong();
+  }
+}
+
+function setPlayView(view) {
+  state.playView = view;
+  const isTaiko = view === 'taiko';
+  dom.btnViewTaiko.classList.toggle('active', isTaiko);
+  dom.btnViewStaff.classList.toggle('active', !isTaiko);
+  dom.taikoLaneWrap.classList.toggle('hidden', !isTaiko);
+  dom.scoreScrollContainer.classList.toggle('hidden', isTaiko);
+
+  if (!isTaiko) {
+    const song = getActiveSong();
+    renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
+      labelMode: state.labelMode,
+      activeIndex: state.playNoteIndex,
+      results: state.playResults,
+    });
+  }
+  recorder3D.resize();
+}
+
+// ---- Optional Student Profile, Leveling & Practice History Modal ----
+function refreshStudentProfileUI() {
+  const stu = getActiveProfile();
+  if (stu) {
+    const lv = getLevelInfo(stu.xp || 0);
+    const m = getMascotById(stu.mascotId);
+    dom.brandMascot.innerHTML = m.svg;
+    dom.btnStudentProfile.classList.add('logged-in');
+    dom.profileChipText.textContent = `${stu.name} · Lv.${lv.level}`;
+  } else {
+    const m = getGradeMascot(state.grade);
+    dom.brandMascot.innerHTML = m.svg;
+    dom.btnStudentProfile.classList.remove('logged-in');
+    dom.profileChipText.textContent = '👤 登入 / 紀錄';
+  }
+}
+
+function renderMascotPicker() {
+  dom.mascotPicker.innerHTML = '';
+  MASCOTS.forEach((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `mascot-opt ${state.selectedMascotId === m.id ? 'active' : ''}`;
+    btn.innerHTML = `${m.svg}<span>${m.name}</span>`;
+    btn.addEventListener('click', () => {
+      state.selectedMascotId = m.id;
+      renderMascotPicker();
+    });
+    dom.mascotPicker.appendChild(btn);
+  });
+}
+
+function openStudentModal() {
+  const stu = getActiveProfile();
+  dom.studentModal.classList.remove('hidden');
+
+  if (stu) {
+    dom.modalLoginView.classList.add('hidden');
+    dom.modalHistoryView.classList.remove('hidden');
+
+    const m = getMascotById(stu.mascotId);
+    const g = GRADES.find((x) => x.id === stu.grade) || GRADES[1];
+    const lv = getLevelInfo(stu.xp || 0);
+    const records = stu.records || [];
+
+    dom.histMascot.innerHTML = m.svg;
+    dom.histName.textContent = `${stu.name}  ${lv.badge} Lv.${lv.level} ${lv.title}`;
+    dom.histGradeBadge.textContent = `${g.label} · 總分 ${stu.totalScore || 0} · 完成 ${records.length} 次評分`;
+    dom.histXpFill.style.width = `${lv.pct}%`;
+    dom.histXpText.textContent = lv.xpToNext > 0 ? `${lv.xp} EXP (差 ${lv.xpToNext} 升級)` : `${lv.xp} EXP (滿級!)`;
+
+    if (!records.length) {
+      dom.histRecordsList.innerHTML = '<p class="modal-note">仲未有吹笛評分紀錄！去「跟著吹」按 <strong>🎤 自己吹奏評分</strong>，吹完就會自動獲得 EXP 升級並登上全級排行榜！</p>';
+    } else {
+      dom.histRecordsList.innerHTML = records.map((r) => `
+        <div class="hist-row">
+          <span class="hist-rank">${r.rank}</span>
+          <div style="flex:1;">
+            <strong>${r.songTitle}</strong>
+            <div style="color:#64748b; font-size:11px;">${r.dateStr} · 音準 ${r.pitchPct}% · 連擊 ${r.maxCombo} · +${r.earnedXp || 0} EXP</div>
+          </div>
+          <strong style="font-family:monospace; color:#047857;">${r.score} 分</strong>
+        </div>
+      `).join('');
+    }
+  } else {
+    dom.modalHistoryView.classList.add('hidden');
+    dom.modalLoginView.classList.remove('hidden');
+    dom.stuGradeSelect.value = state.grade;
+    renderMascotPicker();
+
+    const all = loadAllProfiles();
+    if (all.length > 0) {
+      dom.quickProfilesWrap.classList.remove('hidden');
+      dom.quickProfilesList.innerHTML = '';
+      all.slice(0, 6).forEach((p) => {
+        const lv = getLevelInfo(p.xp || 0);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'quick-stu-btn';
+        b.textContent = `${p.name} (Lv.${lv.level})`;
+        b.addEventListener('click', () => {
+          setActiveProfileId(p.id);
+          setGrade(p.grade);
+          refreshStudentProfileUI();
+          openStudentModal();
+        });
+        dom.quickProfilesList.appendChild(b);
+      });
+    } else {
+      dom.quickProfilesWrap.classList.add('hidden');
+    }
+  }
+}
+
+function closeStudentModal() {
+  dom.studentModal.classList.add('hidden');
+}
+
+// ---- Full-Grade Leaderboard Modal (全級排行榜) ----
+function renderLeaderboardForGrade(gradeId) {
+  dom.lbTabs.forEach((t) => t.classList.toggle('active', t.dataset.lbGrade === gradeId));
+  const entries = getGradeLeaderboard(gradeId);
+  const top3 = entries.slice(0, 3);
+  const medals = ['🥇', '🥈', '🥉'];
+
+  // Podium order: 2nd, 1st, 3rd (if 3 exist)
+  const podiumOrder = top3.length === 3 ? [top3[1], top3[0], top3[2]] : top3;
+  const podiumRanks = top3.length === 3 ? [2, 1, 3] : top3.map((_, i) => i + 1);
+
+  dom.lbPodium.innerHTML = podiumOrder.map((entry, idx) => {
+    const rankNum = podiumRanks[idx];
+    const m = getMascotById(entry.mascotId);
+    const lv = getLevelInfo(entry.xp);
+    return `
+      <div class="podium-item rank-${rankNum}">
+        <span class="podium-medal">${medals[rankNum - 1]}</span>
+        <div>${m.svg}</div>
+        <span class="podium-name">${entry.name}${entry.isMe ? ' (我)' : ''}</span>
+        <span class="podium-lv">${lv.badge} Lv.${lv.level} ${lv.title}</span>
+        <span class="podium-score">${entry.totalScore.toLocaleString()} 分</span>
+      </div>
+    `;
+  }).join('');
+
+  dom.lbList.innerHTML = entries.map((entry, idx) => {
+    const lv = getLevelInfo(entry.xp);
+    return `
+      <div class="lb-row ${entry.isMe ? 'is-me' : ''}">
+        <span class="lb-num">${idx + 1}</span>
+        <div style="flex:1;">
+          <strong>${entry.name}${entry.isMe ? ' (你)' : ''}</strong>
+          <span style="color:#64748b; font-size:11px; margin-left:6px;">${lv.badge} Lv.${lv.level} ${lv.title} · ${entry.xp} EXP</span>
+        </div>
+        <span class="hist-rank">${entry.bestRank}</span>
+        <strong style="font-family:monospace; color:#047857; min-width:66px; text-align:right;">${entry.totalScore.toLocaleString()}</strong>
+      </div>
+    `;
+  }).join('');
+}
+
+function openLeaderboardModal() {
+  dom.leaderboardModal.classList.remove('hidden');
+  renderLeaderboardForGrade(state.grade);
+}
+
+function closeLeaderboardModal() {
+  dom.leaderboardModal.classList.add('hidden');
+}
+
 // ---- Mode Switching & Event Wiring ----
 function setMode(mode) {
   stopPlayback();
@@ -849,6 +1185,7 @@ function setMode(mode) {
   } else if (mode === 'play') {
     renderSongList();
     loadSelectedSong();
+    setPlayView(state.playView);
   }
 }
 
@@ -868,6 +1205,7 @@ function setLabelMode(mode) {
   dom.btnLblPitch.classList.toggle('active', mode === 'pitch');
   dom.btnLblSolfege.classList.toggle('active', mode === 'solfege');
   dom.btnLblBoth.classList.toggle('active', mode === 'both');
+  taikoLane.setLabelMode(mode);
   renderNoteGrid();
   renderLearnHero();
   if (state.mode === 'quiz') renderQuizPrompt();
@@ -898,6 +1236,48 @@ dom.tabs.forEach((tab) => {
   tab.addEventListener('click', () => setMode(tab.dataset.mode));
 });
 
+dom.gradePills.forEach((pill) => {
+  pill.addEventListener('click', () => setGrade(pill.dataset.grade));
+});
+
+dom.btnViewTaiko.addEventListener('click', () => setPlayView('taiko'));
+dom.btnViewStaff.addEventListener('click', () => setPlayView('staff'));
+
+dom.btnLeaderboard.addEventListener('click', openLeaderboardModal);
+dom.btnLbClose.addEventListener('click', closeLeaderboardModal);
+dom.leaderboardModal.addEventListener('click', (e) => {
+  if (e.target === dom.leaderboardModal) closeLeaderboardModal();
+});
+dom.lbTabs.forEach((tab) => {
+  tab.addEventListener('click', () => renderLeaderboardForGrade(tab.dataset.lbGrade));
+});
+
+dom.btnStudentProfile.addEventListener('click', openStudentModal);
+dom.btnModalClose.addEventListener('click', closeStudentModal);
+dom.btnStuGuest.addEventListener('click', closeStudentModal);
+dom.studentModal.addEventListener('click', (e) => {
+  if (e.target === dom.studentModal) closeStudentModal();
+});
+
+dom.btnStuLoginSubmit.addEventListener('click', () => {
+  const name = dom.stuNameInput.value.trim();
+  if (!name) {
+    alert('請輸入班別及姓名（例如：4A 陳小明），或者按「免登入直接吹奏」！');
+    return;
+  }
+  const grade = dom.stuGradeSelect.value;
+  loginOrCreateProfile({ name, grade, mascotId: state.selectedMascotId });
+  setGrade(grade);
+  refreshStudentProfileUI();
+  closeStudentModal();
+});
+
+dom.btnStuLogout.addEventListener('click', () => {
+  setActiveProfileId(null);
+  refreshStudentProfileUI();
+  openStudentModal();
+});
+
 dom.btnSysBaroque.addEventListener('click', () => setSystem('baroque'));
 dom.btnSysGerman.addEventListener('click', () => setSystem('german'));
 dom.btnLblPitch.addEventListener('click', () => setLabelMode('pitch'));
@@ -908,14 +1288,14 @@ dom.btnMicQuick.addEventListener('click', () => toggleMic());
 dom.btnMicFollow.addEventListener('click', () => {
   state.micFollow3D = !state.micFollow3D;
   dom.btnMicFollow.classList.toggle('active', state.micFollow3D);
-  dom.btnMicFollow.textContent = state.micFollow3D ? '吹音連動指法：開' : '吹音連動指法：關';
+  dom.btnMicFollow.textContent = state.micFollow3D ? '連動：開' : '連動：關';
 });
 
 dom.btnResetView.addEventListener('click', () => recorder3D.resetView());
 dom.btnMute.addEventListener('click', () => {
   state.muted = !state.muted;
   synth.setMuted(state.muted);
-  dom.btnMute.textContent = state.muted ? '聲音：靜音' : '聲音：開';
+  dom.btnMute.textContent = state.muted ? '聲：靜音' : '聲：開';
   dom.btnMute.classList.toggle('active', state.muted);
 });
 
@@ -952,8 +1332,9 @@ dom.btnQuizHint.addEventListener('click', () => {
   dom.quizFeedback.textContent = `提示：${target.tip}`;
 });
 
-// Play-Along buttons
-dom.btnPlayStart.addEventListener('click', startPlayback);
+// Play-Along separated Demo vs Self-Play Grading buttons
+dom.btnPlayDemo.addEventListener('click', () => startPlayback('demo'));
+dom.btnPlayGrade.addEventListener('click', () => startPlayback('grade'));
 dom.btnPlayStop.addEventListener('click', stopPlayback);
 dom.btnApplyCustom.addEventListener('click', () => {
   const parsed = parseCustomScore(dom.customScoreInput.value);
@@ -992,5 +1373,8 @@ window.addEventListener('keyup', (e) => {
 });
 
 // ---- Initial Boot ----
+const existingStu = getActiveProfile();
+setGrade(existingStu ? existingStu.grade : 'p4');
+refreshStudentProfileUI();
 selectNote('D4', { playSound: false }); // Start on Grade 4 featured new note D!
 micAnalysisLoop();

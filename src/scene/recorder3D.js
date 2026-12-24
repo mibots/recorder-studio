@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildRealisticHands } from './realisticHands.js';
+import { RiggedHumanHands } from './realisticHands.js';
 
 /**
  * First-Person 3D Soprano Recorder + Articulated Hands + Back Thumb-Hole PiP View
@@ -326,9 +326,7 @@ export class Recorder3DScene {
   }
 
   _buildHands() {
-    const { fingers, clickableMeshes } = buildRealisticHands(this.recorderGroup, HOLE_Z, HOLE_X);
-    this.fingers = fingers;
-    this.clickableMeshes.push(...clickableMeshes);
+    this.riggedHands = new RiggedHumanHands(this.recorderGroup);
   }
 
   _buildAirflowParticles() {
@@ -468,26 +466,11 @@ export class Recorder3DScene {
       const lerpSpeed = Math.min(1, dt * 14);
 
       for (let i = 0; i < 8; i++) {
-        // Smoothly interpolate finger position
+        // Smoothly interpolate hole coverage (0 = open, 0.5 = half, 1 = closed)
         this.currentHoles[i] += (this.targetHoles[i] - this.currentHoles[i]) * lerpSpeed;
-        const val = this.currentHoles[i]; // 0 = open, 0.5 = half, 1 = closed
+        const val = this.currentHoles[i];
         const target = this.targetHoles[i];
-        const f = this.fingers[i];
-
-        if (f.isThumb) {
-          // Thumb sits underneath: val=1 presses flush against back hole; val=0.5 slides slightly for pinched half-hole; val=0 lifts away downward
-          const lift = (1 - val) * 0.34;
-          const halfSlide = Math.abs(target - 0.5) < 0.1 ? -0.11 : 0;
-          f.pivot.position.y = -0.38 - lift;
-          f.pivot.position.z = HOLE_Z[0] + halfSlide;
-          f.pivot.rotation.z = (1 - val) * 0.25;
-        } else {
-          // Top fingers lift upward smoothly when open (val=0) and press down when closed (val=1)
-          const dir = f.isLeft ? 1 : -1;
-          const liftAngle = (1 - val) * 0.34;
-          f.pivot.rotation.z = dir * liftAngle;
-          f.pivot.position.y = 0.08 + (1 - val) * 0.14;
-        }
+        const isLeft = i <= 3;
 
         // Update hole fill & ring visuals
         const isHalf = Math.abs(target - 0.5) < 0.1;
@@ -497,7 +480,7 @@ export class Recorder3DScene {
 
         const baseColor = isHalf
           ? HALF_COLOR
-          : (f.isLeft ? LEFT_COLOR : RIGHT_COLOR);
+          : (isLeft ? LEFT_COLOR : RIGHT_COLOR);
         this.holeRings[i].material.color.setHex(val > 0.15 ? baseColor : OPEN_RING_COLOR);
 
         // Transition pulse ring decay
@@ -510,6 +493,11 @@ export class Recorder3DScene {
         } else {
           this.holePulseRings[i].material.opacity = 0;
         }
+      }
+
+      // Drive the genuine 25-bone anatomical human hand skeletons
+      if (this.riggedHands) {
+        this.riggedHands.update(this.currentHoles, this.targetHoles);
       }
 
       // Animate breath mist when blowing

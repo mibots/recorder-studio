@@ -307,13 +307,17 @@ export function renderScrollingScore(container, song, layout, {
     tie.setContext(ctx).draw();
   });
 
-  // Draw red curved slurs (圓滑線) matching the textbook style
+  // Draw red curved slurs (圓滑線) following proper engraving rules:
+  //   Stems UP (+1)   -> slur curves BELOW the noteheads (invert: false in VexFlow Curve)
+  //   Stems DOWN (-1) -> slur curves ABOVE the noteheads (invert: true in VexFlow Curve)
   slurPairs.forEach(([fromNote, toNote]) => {
+    const stemsUp = (fromNote.getStemDirection?.() ?? 1) === 1;
     const curve = new Curve(fromNote, toNote, {
-      cps: [{ x: 0, y: 12 }, { x: 0, y: 12 }],
-      invert: true,
+      cps: [{ x: 0, y: 14 }, { x: 0, y: 14 }],
+      invert: !stemsUp,
       position: Curve.Position.NEAR_HEAD,
       positionEnd: Curve.Position.NEAR_HEAD,
+      yShift: stemsUp ? 8 : -8,
     });
     ctx.save();
     ctx.setStrokeStyle('#e11d48');

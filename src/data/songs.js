@@ -17,9 +17,45 @@
  *   tieSplit?: [3, 2] (display as tied notes, e.g., 5-beat long note)
  */
 
+export const GRADES = [
+  { id: 'p3', label: '小三 P3', subtitle: '入門左手 B · A · G 基礎', rangeIds: ['G4', 'A4', 'B4', 'C5', 'D5'] },
+  { id: 'p4', label: '小四 P4', subtitle: '低音 D · E、高音 E\' 半孔與圓滑線', rangeIds: ['D4', 'E4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5'] },
+  { id: 'p5', label: '小五 P5', subtitle: '變化音 F♯ · B♭ 與高音延伸', rangeIds: ['C4', 'D4', 'E4', 'F4', 'F#4', 'G4', 'A4', 'Bb4', 'B4', 'C5', 'D5', 'E5', 'F5'] },
+  { id: 'p6', label: '小六 P6', subtitle: '全音域合奏與進階曲目', rangeIds: ['C4', 'D4', 'E4', 'F4', 'F#4', 'G4', 'A4', 'Bb4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5', 'A5'] },
+];
+
 export const SONGS = [
   {
+    id: 'p3-bag-warmup',
+    grade: 'p3',
+    title: '小三入門：B · A · G 熱身曲',
+    subtitle: '小三預留單元 · 左手 0–3 孔基礎（之後可匯入小三課本曲目）',
+    keySignature: 'C',
+    timeSig: [4, 4],
+    pickupBeats: 0,
+    defaultBpm: 72,
+    countInMode: 'standard-4-4',
+    difficulty: '小三入門',
+    focusTip: '左手輕輕蓋實 0–3 孔，氣息平穩輕唸 "du"！之後加入小三課本歌曲即可喺呢度練習。',
+    notes: [
+      { note: 'B4', beats: 1, tongue: 'du' },
+      { note: 'A4', beats: 1, tongue: 'du' },
+      { note: 'G4', beats: 2, tongue: 'du' },
+      { note: 'B4', beats: 1, tongue: 'du' },
+      { note: 'A4', beats: 1, tongue: 'du' },
+      { note: 'G4', beats: 2, tongue: 'du', breathAfter: true },
+      { note: 'G4', beats: 0.5, tongue: 'du' },
+      { note: 'G4', beats: 0.5, tongue: 'du' },
+      { note: 'A4', beats: 0.5, tongue: 'du' },
+      { note: 'A4', beats: 0.5, tongue: 'du' },
+      { note: 'B4', beats: 1, tongue: 'du' },
+      { note: 'A4', beats: 1, tongue: 'du' },
+      { note: 'G4', beats: 2, tongue: 'du' },
+    ],
+  },
+  {
     id: 'amazing-grace',
+    grade: 'p4',
     title: 'Amazing Grace',
     subtitle: '小四教材主曲 · 充滿感情地 · G 大調 3/4',
     keySignature: 'G', // 1 sharp (F#)
@@ -75,6 +111,7 @@ export const SONGS = [
   },
   {
     id: 'fu-mo-yan',
+    grade: 'p4',
     title: '父母恩',
     subtitle: '解難有法 · 許冠傑曲 · G 大調 3/4',
     keySignature: 'G',
@@ -138,6 +175,7 @@ export const SONGS = [
   },
   {
     id: 'legato-slur',
+    grade: 'p4',
     title: '連貫吹一吹 (a & b)',
     subtitle: '課本運舌 "du" 與圓滑線專練 · 3/4',
     keySignature: 'G',
@@ -148,16 +186,12 @@ export const SONGS = [
     difficulty: '基礎暖身',
     focusTip: '第一段 (a) 每個音輕唸 "du" 運舌；第二段 (b) 加上圓滑線，G–E 之間只喺第一個 G 音運舌，感受連貫圓滑嘅分別！',
     notes: [
-      // Exercise a: D(1) | E(1) G(0.5) G(0.5) E(0.5) D(0.5)? Wait: textbook 3/4 bar = D(1) | E(1) G(0.5) G(0.5) E(1) | D(2)
-      // Using clear 3/4 rhythm matching textbook "D E G G E D"
       { note: 'D4', beats: 1, tongue: 'du', tip: '練習 a：每個音清楚輕唸 "du"' },
       { note: 'E4', beats: 1, tongue: 'du' },
       { note: 'G4', beats: 0.5, tongue: 'du' },
       { note: 'G4', beats: 0.5, tongue: 'du' },
       { note: 'E4', beats: 1, tongue: 'du' },
       { note: 'D4', beats: 2, tongue: 'du', breathAfter: true, tip: '吸氣，準備練習 b（加圓滑線）' },
-
-      // Exercise b: D(1) | E(1) G(0.5) G(0.5 slur) E(1 slurEnd) | D(2)
       { note: 'D4', beats: 1, tongue: 'du', tip: '練習 b：留意後面 G–E 有圓滑線！' },
       { note: 'E4', beats: 1, tongue: 'du' },
       { note: 'G4', beats: 0.5, tongue: 'du' },
@@ -168,6 +202,7 @@ export const SONGS = [
   },
   {
     id: 'de-transition-drill',
+    grade: 'p4',
     title: "高低音吹一吹 & D'↔E' 轉換",
     subtitle: '小四核心音階＋高音半孔指法轉換專練 · 4/4',
     keySignature: 'G',
@@ -186,12 +221,59 @@ export const SONGS = [
       { note: 'C5', beats: 1, tongue: 'du', tip: '高音 C\'（0、2 孔）' },
       { note: 'D5', beats: 1, tongue: 'du', tip: '高音 D\'（只按 2 孔，放開 0 號拇指）' },
       { note: 'E5', beats: 1, tongue: 'du', breathAfter: true, tip: '高音 E\'（0 號半孔＋1–5 孔）！' },
-      // D' <-> E' transition focus
       { note: 'D5', beats: 2, tongue: 'du', tip: '慢速轉換：準備由 D\' 轉去 E\'' },
       { note: 'E5', beats: 2, tongue: 'du', tip: '0 號拇指滑去半孔，1、3、4、5 同時落下！' },
       { note: 'D5', beats: 1, tongue: 'du', tip: '再轉回 D\'（只留 2 號中指）' },
       { note: 'E5', beats: 1, tongue: 'du', tip: '高音 E\' 氣息集中' },
       { note: 'D5', beats: 2, tongue: 'du', tip: '做得好！穩定收尾' },
+    ],
+  },
+  {
+    id: 'p5-preview-scale',
+    grade: 'p5',
+    title: '小五預留：F♯ · B♭ 與高音延伸練習',
+    subtitle: '小五預留單元 · 變化音與高音 F\'（之後加入小五課本樂譜）',
+    keySignature: 'G',
+    timeSig: [4, 4],
+    pickupBeats: 0,
+    defaultBpm: 76,
+    countInMode: 'standard-4-4',
+    difficulty: '小五預留',
+    focusTip: '預留比小五同學練習 F♯、B♭ 及高音 F\'，之後加入課本與疊書樂譜即可直接演奏！',
+    notes: [
+      { note: 'G4', beats: 1, tongue: 'du' },
+      { note: 'F#4', beats: 1, tongue: 'du', tip: '升 F：左手 0–3 孔，右手按 5–6 孔' },
+      { note: 'G4', beats: 2, tongue: 'du' },
+      { note: 'A4', beats: 1, tongue: 'du' },
+      { note: 'Bb4', beats: 1, tongue: 'du', tip: '降 B：0、1、3、4 孔' },
+      { note: 'A4', beats: 2, tongue: 'du', breathAfter: true },
+      { note: 'D5', beats: 1, tongue: 'du' },
+      { note: 'E5', beats: 1, tongue: 'du' },
+      { note: 'F5', beats: 2, tongue: 'du', tip: '高音 F\'：0 號半孔' },
+    ],
+  },
+  {
+    id: 'p6-preview-ensemble',
+    grade: 'p6',
+    title: '小六預留：全音域高音 G\' · A\' 進階練習',
+    subtitle: '小六預留單元 · 全音域合奏暖身（之後加入小六課本樂譜）',
+    keySignature: 'G',
+    timeSig: [4, 4],
+    pickupBeats: 0,
+    defaultBpm: 80,
+    countInMode: 'standard-4-4',
+    difficulty: '小六預留',
+    focusTip: '預留比小六同學練習全音域及高音 G\'、A\'，之後加入小六課本與合奏譜！',
+    notes: [
+      { note: 'C4', beats: 1, tongue: 'du', tip: '低音 C 全按 0–7 孔' },
+      { note: 'D4', beats: 1, tongue: 'du' },
+      { note: 'E4', beats: 1, tongue: 'du' },
+      { note: 'G4', beats: 1, tongue: 'du' },
+      { note: 'C5', beats: 1, tongue: 'du' },
+      { note: 'E5', beats: 1, tongue: 'du' },
+      { note: 'G5', beats: 1, tongue: 'du', tip: '高音 G\'：0 號半孔' },
+      { note: 'A5', beats: 1, tongue: 'du', tip: '高音 A\'：0 號半孔' },
+      { note: 'G5', beats: 2, tongue: 'du' },
     ],
   },
 ];

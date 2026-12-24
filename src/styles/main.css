@@ -1493,3 +1493,586 @@ html, body {
   padding-top: 8px;
   border-top: 1px solid var(--border-sidebar);
 }
+
+/* ---- P3-P6 GRADE BAR, MASCOTS, TAIKO LANE & STUDENT MODAL ---- */
+.mascot-avatar-sm {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px rgba(23, 35, 29, 0.14);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.mascot-avatar-sm:hover {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.grade-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #ede6d6;
+  border: 1px solid var(--border-light);
+}
+
+.grade-pill {
+  padding: 5px 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.grade-pill.active {
+  background: var(--bg-sidebar);
+  color: #fde68a;
+  box-shadow: 0 2px 6px rgba(22, 42, 33, 0.24);
+}
+
+.profile-chip {
+  background: #fefce8;
+  border-color: #eab308;
+  color: #713f12;
+}
+
+.profile-chip.logged-in {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1e3a8a;
+}
+
+/* Taiko & Staff View Switcher */
+.view-mode-pills {
+  display: inline-flex;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.view-pill {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.view-pill.active {
+  background: #1e293b;
+  color: #fde68a;
+}
+
+.taiko-lane-wrap {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #334155;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+#taiko-canvas {
+  display: block;
+}
+
+/* Distinct Demo Play vs Self-Play Grading Buttons */
+.play-mode-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.demo-btn {
+  padding: 11px 10px;
+  border: none;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #162a21;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.demo-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.demo-btn:active:not(:disabled) { transform: scale(0.97); }
+.demo-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.grade-play-btn {
+  padding: 11px 10px;
+  border: none;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.32);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.grade-play-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.grade-play-btn:active:not(:disabled) { transform: scale(0.97); }
+.grade-play-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.play-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.summary-head h3 {
+  margin: 0;
+}
+
+.rank-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #162a21;
+  font-size: 18px;
+  font-weight: 900;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.45);
+}
+
+/* Student Profile & History Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: #fffdf9;
+  color: var(--ink-dark);
+  border-radius: 18px;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: var(--bg-sidebar);
+  color: #fef3c7;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.modal-close {
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.modal-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  background: #fef9c3;
+  padding: 9px 11px;
+  border-radius: 10px;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.modal-field input,
+.modal-field select {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.mascot-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mascot-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 2px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.mascot-opt.active {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.quick-profiles-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-label {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.quick-profiles-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-stu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.secondary-btn.dark-outline {
+  color: var(--ink-dark);
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.profile-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.mascot-avatar-lg svg {
+  width: 50px;
+  height: 50px;
+}
+
+.profile-banner-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-banner-info strong {
+  font-size: 15px;
+}
+
+.profile-banner-info span {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.hist-records-list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+}
+
+.hist-rank {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fef08a;
+  color: #854d0e;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* ---- TAIKO SONG CARDS, XP LEVELING & FULL-GRADE LEADERBOARD ---- */
+.lb-chip {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.song-card.taiko-card {
+  position: relative;
+  border-left: 5px solid #f59e0b;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.12), rgba(30, 55, 44, 0.95) 42%);
+}
+
+.song-card.taiko-card.active {
+  border-left-color: #fbbf24;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.25), rgba(37, 67, 54, 0.98) 55%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.taiko-stars {
+  font-size: 10.5px;
+  color: #fbbf24;
+  letter-spacing: 1px;
+  margin-top: 2px;
+  display: inline-block;
+}
+
+.taiko-best-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.24);
+  color: #a7f3d0;
+  margin-left: 6px;
+}
+
+.xp-earned-banner {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(16, 185, 129, 0.22));
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.xp-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.xp-bar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.xp-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #10b981);
+  transition: width 0.35s ease;
+}
+
+.xp-bar-text {
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: #047857;
+}
+
+/* Full-Grade Leaderboard */
+.lb-card {
+  max-width: 500px;
+}
+
+.lb-grade-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.lb-tab {
+  padding: 7px 6px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.lb-tab.active {
+  background: var(--bg-sidebar);
+  color: #fde68a;
+  border-color: var(--bg-sidebar);
+}
+
+.lb-podium {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  align-items: end;
+  margin-top: 4px;
+}
+
+.podium-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  text-align: center;
+}
+
+.podium-item.rank-1 {
+  background: linear-gradient(180deg, #fef9c3, #fef3c7);
+  border-color: #f59e0b;
+  padding-top: 14px;
+}
+
+.podium-item.rank-2 {
+  background: linear-gradient(180deg, #f1f5f9, #e2e8f0);
+  border-color: #94a3b8;
+}
+
+.podium-item.rank-3 {
+  background: linear-gradient(180deg, #ffedd5, #fed7aa);
+  border-color: #ea580c;
+}
+
+.podium-medal {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.podium-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-dark);
+}
+
+.podium-lv {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.podium-score {
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  color: #047857;
+}
+
+.lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+}
+
+.lb-row.is-me {
+  background: #ecfdf5;
+  border-color: #10b981;
+}
+
+.lb-num {
+  width: 22px;
+  text-align: center;
+  font-weight: 900;
+  color: var(--ink-muted);
+}
