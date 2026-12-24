@@ -23,6 +23,7 @@ import {
   getSession,
   logoutSession,
   loginStudentFromRoster,
+  loginStudentWithCredentials,
   loginTeacher,
   isTeacherLoggedIn,
   getRosterForGrade,
@@ -179,6 +180,10 @@ const dom = {
   btnPlayStop: document.getElementById('btn-play-stop'),
   chkCountin: document.getElementById('chk-countin'),
   chkMetronome: document.getElementById('chk-metronome'),
+  btnMetroToggle: document.getElementById('btn-metro-toggle'),
+  btnMetroPreview: document.getElementById('btn-metro-preview'),
+  metroBeatDots: document.getElementById('metro-beat-dots'),
+  metroBpmLabel: document.getElementById('metro-bpm-label'),
   speedButtons: document.querySelectorAll('#speed-selector .seg-btn'),
   taikoLaneWrap: document.getElementById('taiko-lane-wrap'),
   scoreDrawer: document.getElementById('score-drawer'),
@@ -203,8 +208,8 @@ const dom = {
   btnRoleTeacher: document.getElementById('btn-role-teacher'),
   loginStudentPane: document.getElementById('login-student-pane'),
   loginTeacherPane: document.getElementById('login-teacher-pane'),
-  stuGradeSelect: document.getElementById('stu-grade-select'),
-  stuRosterSelect: document.getElementById('stu-roster-select'),
+  stuUsernameInput: document.getElementById('stu-username-input'),
+  stuPasswordInput: document.getElementById('stu-password-input'),
   teacherPassInput: document.getElementById('teacher-pass-input'),
   btnStuLoginSubmit: document.getElementById('btn-stu-login-submit'),
   btnStuGuest: document.getElementById('btn-stu-guest'),
@@ -598,6 +603,7 @@ function loadSelectedSong() {
     recorder3D.setFingering(firstHoles, false);
     updateThumbBadge(firstHoles[0]);
   }
+  updateMetronomeUI();
   updateTargetReadout();
 }
 
@@ -637,6 +643,71 @@ function finalizeCurrentNoteEvaluation(noteIndex) {
   taikoLane.recordJudgment(noteIndex, status, medianCents, rhythmMs);
 }
 
+let standaloneMetroTimer = null;
+let standaloneMetroBeat = 0;
+
+function updateMetronomeUI() {
+  const song = getActiveSong();
+  const beatsPerBar = song?.timeSig?.[0] || 4;
+  const effBpm = Math.round((song?.defaultBpm || 76) * state.speed);
+
+  if (dom.metroBpmLabel) {
+    dom.metroBpmLabel.textContent = `${effBpm} BPM · ${beatsPerBar}/4`;
+  }
+  if (dom.metroBeatDots) {
+    dom.metroBeatDots.innerHTML = Array.from({ length: beatsPerBar }, (_, i) => (
+      `<span class="metro-dot ${i === 0 ? 'accent' : ''}" data-beat="${i}">${i + 1}</span>`
+    )).join('');
+  }
+}
+
+function pulseMetronomeDot(beatInBar) {
+  if (!dom.metroBeatDots) return;
+  const dots = dom.metroBeatDots.querySelectorAll('.metro-dot');
+  dots.forEach((d, idx) => {
+    d.classList.toggle('pulse', idx === beatInBar);
+  });
+  setTimeout(() => {
+    dots.forEach((d) => d.classList.remove('pulse'));
+  }, 150);
+}
+
+function stopStandaloneMetronome() {
+  if (standaloneMetroTimer) {
+    clearInterval(standaloneMetroTimer);
+    standaloneMetroTimer = null;
+  }
+  if (dom.btnMetroPreview) {
+    dom.btnMetroPreview.classList.remove('running');
+    dom.btnMetroPreview.textContent = '🔊 試聽拍子';
+  }
+}
+
+function toggleStandaloneMetronome() {
+  if (standaloneMetroTimer) {
+    stopStandaloneMetronome();
+    return;
+  }
+  const song = getActiveSong();
+  const beatsPerBar = song?.timeSig?.[0] || 4;
+  const beatMs = (60000 / (song?.defaultBpm || 76)) / state.speed;
+  standaloneMetroBeat = 0;
+
+  if (dom.btnMetroPreview) {
+    dom.btnMetroPreview.classList.add('running');
+    dom.btnMetroPreview.textContent = '⏹ 停止拍子';
+  }
+
+  const tick = () => {
+    const b = standaloneMetroBeat % beatsPerBar;
+    synth.playTap(b === 0);
+    pulseMetronomeDot(b);
+    standaloneMetroBeat += 1;
+  };
+  tick();
+  standaloneMetroTimer = setInterval(tick, beatMs);
+}
+
 /**
  * Start Play-Along in either:
  *  - 'demo':  🎧 示範吹奏 (Synthesizer melody + 3D hands + Taiko/Staff playhead)
@@ -644,6 +715,7 @@ function finalizeCurrentNoteEvaluation(noteIndex) {
  */
 async function startPlayback(sessionMode = 'demo') {
   stopPlayback();
+  stopStandaloneMetronome();
   const song = getActiveSong();
   if (!song || !song.notes.length) return;
 
@@ -722,17 +794,21 @@ async function startPlayback(sessionMode = 'demo') {
   // Launch smooth 60fps Taiko Game Lane synced to exact beat timeline!
   taikoLane.start({ mode: sessionMode, speed: state.speed, countInBeats });
 
-  // Schedule gentle metronome beat clicks during Self-Play Grading if checked
+  // Schedule interactive Metronome Helper across the entire song (Demo & Grade modes)
+  // Checks dom.chkMetronome.checked LIVE on every beat so students can toggle ON/OFF anytime!
   const totalSongBeats = song.notes.reduce((sum, n) => sum + n.beats, 0);
-  if (isGradeMode && dom.chkMetronome.checked) {
-    const beatsPerBar = song.timeSig?.[0] || 4;
-    for (let b = 0; b < Math.ceil(totalSongBeats); b++) {
-      const mt = setTimeout(() => {
-        if (!state.isPlaying) return;
-        synth.playTap(b % beatsPerBar === 0);
-      }, offsetMs + b * beatMs);
-      playbackTimers.push(mt);
-    }
+  const beatsPerBar = song.timeSig?.[0] || 4;
+  const pickupOffset = song.pickupBeats ? (beatsPerBar - song.pickupBeats) : 0;
+  for (let b = 0; b < Math.ceil(totalSongBeats); b++) {
+    const mt = setTimeout(() => {
+      if (!state.isPlaying) return;
+      const beatInBar = (b + pickupOffset) % beatsPerBar;
+      if (dom.chkMetronome.checked) {
+        synth.playTap(beatInBar === 0);
+        pulseMetronomeDot(beatInBar);
+      }
+    }, offsetMs + b * beatMs);
+    playbackTimers.push(mt);
   }
 
   // Schedule each note in the song
@@ -1283,8 +1359,8 @@ function openStudentModal() {
     dom.modalHistoryView.classList.add('hidden');
     dom.modalLoginView.classList.remove('hidden');
     setLoginRoleTab('student');
-    dom.stuGradeSelect.value = state.grade;
-    populateRosterDropdown(state.grade);
+    if (dom.stuUsernameInput) dom.stuUsernameInput.value = '';
+    if (dom.stuPasswordInput) dom.stuPasswordInput.value = '';
   }
 }
 
@@ -1575,19 +1651,38 @@ dom.studentModal.addEventListener('click', (e) => {
 });
 dom.btnRoleStudent.addEventListener('click', () => setLoginRoleTab('student'));
 dom.btnRoleTeacher.addEventListener('click', () => setLoginRoleTab('teacher'));
-dom.stuGradeSelect.addEventListener('change', () => populateRosterDropdown(dom.stuGradeSelect.value));
 
 dom.btnStuLoginSubmit.addEventListener('click', () => {
-  const stuId = dom.stuRosterSelect.value;
-  const stu = loginStudentFromRoster(stuId);
-  if (!stu) {
-    alert('請選擇學校名單內的學生戶口。');
+  const res = loginStudentWithCredentials(
+    dom.stuUsernameInput?.value,
+    dom.stuPasswordInput?.value
+  );
+  if (!res.ok) {
+    alert(res.error);
     return;
   }
-  setGrade(stu.grade);
+  if (dom.stuUsernameInput) dom.stuUsernameInput.value = '';
+  if (dom.stuPasswordInput) dom.stuPasswordInput.value = '';
+  setGrade(res.student.grade);
   refreshStudentProfileUI();
   closeStudentModal();
 });
+
+// Interactive Metronome Helper buttons
+if (dom.btnMetroToggle) {
+  dom.btnMetroToggle.addEventListener('click', () => {
+    const next = !dom.chkMetronome.checked;
+    dom.chkMetronome.checked = next;
+    dom.btnMetroToggle.classList.toggle('active', next);
+    dom.btnMetroToggle.setAttribute('aria-pressed', String(next));
+    dom.btnMetroToggle.textContent = next ? '⏱ 拍子機：開' : '⏱ 拍子機：關';
+    if (!next) stopStandaloneMetronome();
+  });
+}
+
+if (dom.btnMetroPreview) {
+  dom.btnMetroPreview.addEventListener('click', toggleStandaloneMetronome);
+}
 
 dom.btnTeacherLoginSubmit.addEventListener('click', () => {
   const ok = loginTeacher(dom.teacherPassInput.value);
@@ -1694,6 +1789,11 @@ dom.speedButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     state.speed = parseFloat(btn.dataset.speed) || 1.0;
     dom.speedButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    updateMetronomeUI();
+    if (standaloneMetroTimer) {
+      stopStandaloneMetronome();
+      toggleStandaloneMetronome();
+    }
   });
 });
 

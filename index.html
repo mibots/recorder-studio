@@ -470,10 +470,27 @@
               <input type="checkbox" id="chk-countin" checked />
               <span>點笛數拍</span>
             </label>
-            <label class="toggle-check">
-              <input type="checkbox" id="chk-metronome" checked />
-              <span>節拍滴答</span>
-            </label>
+          </div>
+
+          <!-- Interactive Metronome Helper (拍子機輔助：可隨時開關) -->
+          <div class="metronome-bar">
+            <div class="metro-left">
+              <button id="btn-metro-toggle" class="metro-toggle-btn active" type="button" aria-pressed="true">
+                ⏱ 拍子機：開
+              </button>
+              <button id="btn-metro-preview" class="metro-preview-btn" type="button" title="單獨試聽目前歌曲的拍子速度">
+                🔊 試聽拍子
+              </button>
+              <input type="checkbox" id="chk-metronome" checked class="hidden" aria-hidden="true" />
+            </div>
+            <div class="metro-right">
+              <div id="metro-beat-dots" class="metro-beat-dots" aria-label="拍子燈號">
+                <span class="metro-dot accent">1</span>
+                <span class="metro-dot">2</span>
+                <span class="metro-dot">3</span>
+              </div>
+              <span id="metro-bpm-label" class="metro-bpm-label">76 BPM</span>
+            </div>
           </div>
 
           <div class="speed-row">
@@ -524,21 +541,16 @@
 
       <div id="modal-login-view" class="modal-body">
         <div id="login-student-pane" class="role-pane">
-          <p class="modal-note">✨ <strong>學生戶口由老師統一派發</strong>（無須自行註冊）。同學可選擇所屬班別戶口登入記錄成績，或點選「免登入直接吹奏」：</p>
+          <p class="modal-note">✨ <strong>學生帳號與密碼由學校統一派發</strong>（無須自行註冊）。同學可輸入個人帳號與密碼登入記錄成績，或點選「免登入直接吹奏」：</p>
 
           <div class="modal-field">
-            <label for="stu-grade-select">篩選年級</label>
-            <select id="stu-grade-select">
-              <option value="p3">小三 (P3)</option>
-              <option value="p4" selected>小四 (P4)</option>
-              <option value="p5">小五 (P5)</option>
-              <option value="p6">小六 (P6)</option>
-            </select>
+            <label for="stu-username-input">學生帳號</label>
+            <input id="stu-username-input" type="text" autocomplete="username" placeholder="請輸入學校派發的學生帳號" />
           </div>
 
           <div class="modal-field">
-            <label for="stu-roster-select">選擇你的學校戶口</label>
-            <select id="stu-roster-select"></select>
+            <label for="stu-password-input">登入密碼</label>
+            <input id="stu-password-input" type="password" autocomplete="current-password" placeholder="請輸入登入密碼" />
           </div>
 
           <div class="modal-actions">

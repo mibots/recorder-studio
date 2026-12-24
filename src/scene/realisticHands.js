@@ -143,8 +143,8 @@ export class RiggedHumanHands {
     });
 
     Promise.all([
-      loadOne(`${baseUrl}models/hand-left.glb`, -1, new THREE.Vector3(-2.62, -0.34, 1.04), 25.8),
-      loadOne(`${baseUrl}models/hand-right.glb`, 1, new THREE.Vector3(3.04, -0.36, -1.52), 25.5),
+      loadOne(`${baseUrl}models/hand-left.glb`, -1, new THREE.Vector3(-2.95, 0.42, 1.04), 25.2),
+      loadOne(`${baseUrl}models/hand-right.glb`, 1, new THREE.Vector3(3.38, 0.40, -1.52), 25.0),
     ])
       .then(([left, right]) => {
         const grabChain = (bank, names) => names.map((n) => bank[n]).filter(Boolean);
@@ -189,10 +189,10 @@ export class RiggedHumanHands {
           'thumb-tip',
         ]);
 
-        // Static relaxed postures for unused left pinky & right support thumb
+        // Static relaxed postures for unused left pinky & right support thumb (kept clear of barrel)
         const zAxis = new THREE.Vector3(0, 0, 1);
-        applyFlatChainFK(this.leftPinkyChain, [0.35, 0.45, 0.25], zAxis);
-        applyFlatChainFK(this.rightThumbChain, [-0.55, -0.25, -0.15], zAxis);
+        applyFlatChainFK(this.leftPinkyChain, [-0.15, 0.25, 0.15], zAxis);
+        applyFlatChainFK(this.rightThumbChain, [-0.85, -0.35, -0.15], zAxis);
 
         this.ready = true;
       })
@@ -203,7 +203,7 @@ export class RiggedHumanHands {
 
   /**
    * Smoothly drive all 8 fingers via Forward Kinematics every frame!
-   * val = 1 (closed): arched naturally down onto tone hole
+   * val = 1 (closed): arched naturally onto the top surface of the tone hole (no barrel clipping!)
    * val = 0 (open):   clearly lifted upward away from tone hole so students see every move!
    * val = 0.5 (half): thumb pinched slightly back to expose half of hole 0
    */
@@ -219,28 +219,28 @@ export class RiggedHumanHands {
       const isHalf = Math.abs((targetHoles[i] ?? 0) - 0.5) < 0.1;
 
       if (c.isThumb) {
-        // Left thumb under hole 0:
-        //   val = 1 (closed): presses up into hole 0
+        // Left thumb reaches cleanly underneath the barrel onto back hole 0:
+        //   val = 1 (closed): rests against underside hole 0
         //   val = 0 (open):   pulls clearly downward/back away from hole 0
         //   val = 0.5 (half): bends tip slightly to show pinched half-hole
         const openAmt = 1 - val;
-        const pinch = isHalf ? 0.36 : 0;
+        const pinch = isHalf ? 0.34 : 0;
         applyFlatChainFK(
           c.bones,
-          [0.52 - openAmt * 0.62, -0.18 - openAmt * 0.32 + pinch * 0.5, pinch],
+          [0.82 - openAmt * 0.55, 0.12 - openAmt * 0.30 + pinch * 0.45, pinch],
           zAxis
         );
       } else {
         // In Armature space:
-        //   Left hand (side = -1):  +Z rotation curls downward onto hole (+X palm), -Z lifts clearly UPWARD!
-        //   Right hand (side = +1): -Z rotation curls downward onto hole (-X palm), +Z lifts clearly UPWARD!
+        //   Left hand (side = -1):  +Z rotation curls downward onto hole top, -Z lifts clearly UPWARD!
+        //   Right hand (side = +1): -Z rotation curls downward onto hole top, +Z lifts clearly UPWARD!
         const downSign = c.side < 0 ? 1 : -1;
         const liftAmt = 1 - val;
 
-        // Pronounced, unmistakable lift when open vs natural curved seal when closed
-        const aProx = downSign * (0.18 * val - 0.62 * liftAmt);
-        const aMid  = downSign * (0.24 * val + 0.08 * liftAmt);
-        const aDist = downSign * (0.14 * val);
+        // Gentle arch onto top barrel surface when closed; unmistakable upward lift when open
+        const aProx = downSign * (0.14 * val - 0.52 * liftAmt);
+        const aMid  = downSign * (0.20 * val + 0.06 * liftAmt);
+        const aDist = downSign * (0.12 * val);
 
         applyFlatChainFK(c.bones, [aProx, aMid, aDist], zAxis);
       }

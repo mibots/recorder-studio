@@ -142,6 +142,25 @@ export function loginStudentFromRoster(studentId) {
   return getActiveStudent();
 }
 
+export function loginStudentWithCredentials(username, password) {
+  const u = String(username || '').trim().toLowerCase();
+  const p = String(password || '').trim();
+  if (!SCHOOL_ROSTER.length) {
+    return { ok: false, error: '學校學生帳號名單尚未匯入，請先點選「免登入直接吹奏」練習！' };
+  }
+  if (!u || !p) {
+    return { ok: false, error: '請輸入學生帳號及登入密碼。' };
+  }
+  const stu = SCHOOL_ROSTER.find(
+    (s) => (String(s.username || s.id).toLowerCase() === u) && String(s.password || '') === p
+  );
+  if (!stu) {
+    return { ok: false, error: '學生帳號或密碼不正確，請重新輸入。' };
+  }
+  setSession({ role: 'student', id: stu.id });
+  return { ok: true, student: getActiveStudent() };
+}
+
 export function loginTeacher(passcode) {
   if (String(passcode || '').trim() !== TEACHER_ACCOUNT.passcode) return false;
   setSession({ role: 'teacher', id: TEACHER_ACCOUNT.id });
