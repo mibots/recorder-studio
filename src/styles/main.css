@@ -3722,3 +3722,236 @@ html, body {
   transform: translateY(2px);
   box-shadow: 0 1px 0 var(--taiko-ink);
 }
+
+/* ==========================================================================
+   LEARN FINGERING SUB-TABS (互動學指法 vs 牧童笛指法圖) & FULLSCREEN ZOOM MODAL
+   ========================================================================== */
+.learn-subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px;
+  background: #fff3c4;
+  border: 3px solid var(--taiko-ink);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--taiko-ink);
+}
+
+.learn-subtab {
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--taiko-wood);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.learn-subtab:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.learn-subtab.active {
+  background: linear-gradient(180deg, #ff5442, #e5392e);
+  color: #ffffff;
+  border-color: var(--taiko-ink);
+  box-shadow: 0 2px 0 var(--taiko-ink);
+  text-shadow: 1px 1px 0 var(--taiko-ink);
+}
+
+.learn-sub-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.learn-sub-pane.hidden {
+  display: none !important;
+}
+
+.chart-posture-banner {
+  padding: 10px 13px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf4 0%, #fff0bd 100%);
+  border: 2.5px solid var(--taiko-ink);
+  border-left: 7px solid var(--taiko-red);
+  box-shadow: 0 3px 0 var(--taiko-ink);
+}
+
+.chart-posture-banner strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--taiko-red);
+  margin-bottom: 3px;
+}
+
+.chart-posture-banner p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-weight: 800;
+  color: var(--taiko-ink);
+}
+
+.fingering-chart-card {
+  background: #ffffff;
+  border: 3px solid var(--taiko-ink);
+  border-radius: 18px;
+  padding: 11px 12px;
+  box-shadow: 0 4px 0 var(--taiko-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fingering-chart-frame {
+  border-radius: 12px;
+  border: 2.5px solid var(--taiko-ink);
+  overflow: hidden;
+  background: #fffdf8;
+  cursor: zoom-in;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.fingering-chart-frame:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(35, 24, 21, 0.16);
+}
+
+.fingering-chart-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.chart-legend-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  font-weight: 800;
+  color: var(--taiko-muted);
+  text-align: center;
+}
+
+.compact-chart-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+
+.compact-chart-grid .note-btn {
+  padding: 5px 3px !important;
+}
+
+.chart-zoom-card {
+  max-width: 1080px !important;
+  width: min(96vw, 1080px) !important;
+}
+
+.chart-zoom-body {
+  padding: 12px 14px 16px !important;
+  background: #fffdf7;
+  align-items: center;
+}
+
+.chart-zoom-full-img {
+  display: block;
+  width: 100%;
+  max-height: 78vh;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 2.5px solid var(--taiko-ink);
+  background: #ffffff;
+}
+
+/* ==========================================================================
+   TERM 1 / TERM 2 FILTER BARS & SONG TERM BADGES (全學年 / 上學期 / 下學期)
+   ========================================================================== */
+.portal-song-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.portal-song-col .portal-song-banners {
+  max-height: 495px;
+  overflow-y: auto;
+  padding: 3px 12px 8px 3px;
+}
+
+.term-filter-bar {
+  display: flex;
+  gap: 7px;
+  padding: 5px;
+  background: rgba(255, 253, 245, 0.94);
+  border: 3px solid var(--taiko-ink);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 var(--taiko-ink);
+}
+
+.term-filter-bar.compact {
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 8px;
+  border-width: 2.5px;
+  box-shadow: 0 2.5px 0 var(--taiko-ink);
+}
+
+.term-pill {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--taiko-wood);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.13s ease;
+}
+
+.term-filter-bar.compact .term-pill {
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+
+.term-pill:hover {
+  background: #fff3c4;
+}
+
+.term-pill.active {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  border-color: var(--taiko-ink);
+  box-shadow: 0 2px 0 var(--taiko-ink);
+  text-shadow: 1px 1px 0 var(--taiko-ink);
+}
+
+.song-term-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  border: 1.8px solid var(--taiko-ink);
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.song-term-badge.term-1 {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.song-term-badge.term-2 {
+  background: #ffedd5;
+  color: #9a3412;
+}

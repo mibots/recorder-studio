@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "小四牧童笛互動學習網：3D 第一視角指法模擬 × 即時麥克風音準與入拍分析",
+  "description": "牧童笛之達人 (P3–P6)：小學高音牧童笛 3D 第一視角指法 × 太鼓風格實時演奏平台",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

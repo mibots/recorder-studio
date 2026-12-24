@@ -80,18 +80,18 @@
           </div>
           <span class="adv-badge">初級 · 梅</span>
           <h3>小三 P3</h3>
-          <p>左手 B · A · G 基礎指法與輕柔運舌</p>
+          <p>上學期 B·A·G 名曲 · 下學期 C'·D'《歡樂頌》《小蜜蜂》</p>
           <span class="adv-cta">進入小三 ▶</span>
         </button>
 
         <button class="grade-adv-card p4-card featured" data-portal-grade="p4" type="button">
-          <span class="featured-ribbon">★ 現正重點實測</span>
+          <span class="featured-ribbon">★ 課本完整收錄</span>
           <div class="taiko-drum-medallion">
             <div class="adv-mascot" data-mascot="bear"></div>
           </div>
           <span class="adv-badge">中級 · 竹</span>
           <h3>小四 P4</h3>
-          <p>低音 D · E、高音 E' 半孔、《Amazing Grace》、《父母恩》</p>
+          <p>上學期《Amazing Grace》《父母恩》 · 下學期 F♯《雨後美景》《龍的傳人》</p>
           <span class="adv-cta">進入小四 ▶</span>
         </button>
 
@@ -101,7 +101,7 @@
           </div>
           <span class="adv-badge">上級 · 松</span>
           <h3>小五 P5</h3>
-          <p>變化音 F♯ · B♭ 與高音延伸曲目</p>
+          <p>上學期《少年時》《普世歡騰》 · 下學期《雪絨花》《Whispering Hope》</p>
           <span class="adv-cta">進入小五 ▶</span>
         </button>
 
@@ -111,7 +111,7 @@
           </div>
           <span class="adv-badge">達人 · 鬼</span>
           <h3>小六 P6</h3>
-          <p>全音域合奏與進階挑戰曲目</p>
+          <p>上學期 B♭《Donna Donna》《森巴舞曲》 · 下學期《Aloha Oe》《Sing a Rainbow》</p>
           <span class="adv-cta">進入小六 ▶</span>
         </button>
       </div>
@@ -178,7 +178,14 @@
       </div>
 
       <div class="taiko-songselect-grid">
-        <div id="portal-song-banners" class="portal-song-banners"></div>
+        <div class="portal-song-col">
+          <div class="term-filter-bar" id="portal-term-filter" role="group" aria-label="學期篩選">
+            <button class="term-pill active" data-term="all" type="button">📚 全學年</button>
+            <button class="term-pill" data-term="上學期" type="button">🌱 上學期</button>
+            <button class="term-pill" data-term="下學期" type="button">🍂 下學期</button>
+          </div>
+          <div id="portal-song-banners" class="portal-song-banners"></div>
+        </div>
 
         <div class="song-showcase-card">
           <span id="ss-diff-badge" class="ss-diff-badge">小四核心</span>
@@ -404,44 +411,77 @@
         </div>
       </div>
 
-      <!-- TAB 1: LEARN FINGERING -->
+      <!-- TAB 1: LEARN FINGERING (Interactive 3D + Textbook Fingering Chart Sub-Tab) -->
       <div id="panel-learn" class="tab-panel active">
-        <div class="note-hero">
-          <div id="learn-mini-staff" class="mini-staff-box"></div>
-          <div class="note-hero-info">
-            <span id="learn-note-badge" class="note-tag">小四核心音</span>
-            <div class="note-big-row">
-              <strong id="learn-note-title" class="note-big-name">G</strong>
-              <span id="learn-note-sub" class="note-sub-name">中音 G · So</span>
+        <div class="learn-subtabs" role="tablist" aria-label="學指法分頁">
+          <button id="btn-learn-sub-3d" class="learn-subtab active" data-learn-sub="3d" type="button" role="tab" aria-selected="true">🖐 互動學指法</button>
+          <button id="btn-learn-sub-chart" class="learn-subtab" data-learn-sub="chart" type="button" role="tab" aria-selected="false">📖 牧童笛指法圖</button>
+        </div>
+
+        <div id="learn-sub-3d" class="learn-sub-pane">
+          <div class="note-hero">
+            <div id="learn-mini-staff" class="mini-staff-box"></div>
+            <div class="note-hero-info">
+              <span id="learn-note-badge" class="note-tag">核心音域</span>
+              <div class="note-big-row">
+                <strong id="learn-note-title" class="note-big-name">G</strong>
+                <span id="learn-note-sub" class="note-sub-name">中音 G · So</span>
+              </div>
+              <div class="breath-pill">氣息：<span id="learn-breath">自然平穩</span></div>
             </div>
-            <div class="breath-pill">氣息：<span id="learn-breath">自然平穩</span></div>
+          </div>
+
+          <p id="learn-tip-box" class="tip-banner">左手全按 0–3 孔，右手完全放開（右拇指輕托笛身保持平衡）。</p>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2>選擇音符（全音域 C – A'）</h2>
+              <span class="section-hint">點選即示範 3D 按指及發聲</span>
+            </div>
+            <div id="note-grid" class="note-grid"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2>手動按指測試</h2>
+              <span class="section-hint">點擊 0 號孔可切換「放開 / 按實 / 半孔」</span>
+            </div>
+            <div class="hands-grid">
+              <div class="hand-col">
+                <span class="hand-label left">左手（上方）</span>
+                <div id="left-finger-btns" class="finger-list"></div>
+              </div>
+              <div class="hand-col">
+                <span class="hand-label right">右手（下方）</span>
+                <div id="right-finger-btns" class="finger-list"></div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <p id="learn-tip-box" class="tip-banner">左手全按 0–3 孔，右手完全放開（右拇指輕托笛身保持平衡）。</p>
-
-        <div class="section-block">
-          <div class="section-head">
-            <h2>選擇音符</h2>
-            <span class="section-hint">★ 金框為小四教材重點音</span>
+        <div id="learn-sub-chart" class="learn-sub-pane hidden">
+          <div class="chart-posture-banner">
+            <strong>🎶 吹奏姿勢口訣</strong>
+            <p>左上右下手放鬆，手指微曲按指孔；腰背挺直眼望前，輕輕吹奏樂其中。</p>
           </div>
-          <div id="note-grid" class="note-grid"></div>
-        </div>
 
-        <div class="section-block">
-          <div class="section-head">
-            <h2>手動按指測試</h2>
-            <span class="section-hint">點擊 0 號孔可切換「放開 / 按實 / 半孔」</span>
+          <div class="fingering-chart-card">
+            <div class="section-head">
+              <h2>📖 高音牧童笛指法圖（C – A'）</h2>
+              <button id="btn-chart-zoom" class="mini-taiko-link" type="button">🔍 全屏放大</button>
+            </div>
+            <div class="fingering-chart-frame" id="fingering-chart-frame" title="點擊放大檢視指法圖">
+              <img src="./images/fingering-chart.png" alt="課本高音牧童笛指法圖（C 至 A' 全音域英式及德式指法對照）" class="fingering-chart-img" />
+            </div>
+            <p class="chart-legend-note">● 全按指孔　◐ 按半孔（高音 E'–A' 左手拇指 0 孔）　○ 放開指孔　※ 括號內為德式指法</p>
           </div>
-          <div class="hands-grid">
-            <div class="hand-col">
-              <span class="hand-label left">左手（上方）</span>
-              <div id="left-finger-btns" class="finger-list"></div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2>🖐 點選音符即時連動 3D 雙手示範</h2>
+              <span class="section-hint">對照上方指法圖一按即聽</span>
             </div>
-            <div class="hand-col">
-              <span class="hand-label right">右手（下方）</span>
-              <div id="right-finger-btns" class="finger-list"></div>
-            </div>
+            <div id="chart-quick-notes" class="note-grid compact-chart-grid"></div>
           </div>
         </div>
       </div>
@@ -459,9 +499,10 @@
           </div>
           <div class="quiz-scope-wrap">
             <select id="quiz-scope" aria-label="測驗音域">
-              <option value="grade4-new">小四新音 (D, E, D', E')</option>
-              <option value="grade4-core" selected>小四全曲音域 (D–E')</option>
-              <option value="all">全部音域 (C–A')</option>
+              <option value="grade-current" selected>本年級重點音域</option>
+              <option value="grade4-new">小四重點音 (D, E, F♯, D', E')</option>
+              <option value="grade4-core">常用自然音階 (C–E')</option>
+              <option value="all">全音域連半音 (C–A')</option>
             </select>
           </div>
         </div>
@@ -508,6 +549,11 @@
           <div class="section-head">
             <h2>🥁 樂曲選擇</h2>
             <button id="btn-open-song-select" class="mini-taiko-link" type="button">🎵 選歌舞台</button>
+          </div>
+          <div class="term-filter-bar compact" id="studio-term-filter" role="group" aria-label="演奏室學期篩選">
+            <button class="term-pill active" data-term="all" type="button">全學年</button>
+            <button class="term-pill" data-term="上學期" type="button">上學期</button>
+            <button class="term-pill" data-term="下學期" type="button">下學期</button>
           </div>
           <div id="song-list" class="song-list"></div>
         </div>
@@ -842,6 +888,19 @@
           <button id="btn-tr-replay" class="grade-play-btn tr-btn" type="button">🔄 再挑戰一次！</button>
           <button id="btn-tr-songs" class="demo-btn tr-btn" type="button">🎵 返回選擇樂曲</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Fingering Chart Lightbox Modal -->
+  <div id="chart-zoom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chart-zoom-title">
+    <div class="modal-card chart-zoom-card">
+      <div class="modal-head">
+        <h2 id="chart-zoom-title">📖 高音牧童笛指法圖（全音域 C – A' · 英式／德式對照）</h2>
+        <button id="btn-chart-zoom-close" class="modal-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body chart-zoom-body">
+        <img src="./images/fingering-chart.png" alt="高音牧童笛指法圖放大檢視" class="chart-zoom-full-img" />
       </div>
     </div>
   </div>

@@ -1,35 +1,38 @@
 import { NOTE_BY_ID } from '../data/fingerings.js';
 
 /**
- * Generates standard MusicXML 3.1 from our song data so teachers can 1-click import
- * any Grade 4 textbook piece directly into their own Noteflight account via Noteflight Launch API.
+ * Generates standard MusicXML 3.1 from our P3–P6 song data so teachers can 1-click export
+ * or launch any textbook piece directly in Noteflight.
  */
 
 const STEP_MAP = {
   C4: ['C', 0, 4], D4: ['D', 0, 4], E4: ['E', 0, 4], F4: ['F', 0, 4], 'F#4': ['F', 1, 4],
-  G4: ['G', 0, 4], A4: ['A', 0, 4], Bb4: ['B', -1, 4], B4: ['B', 0, 4],
-  C5: ['C', 0, 5], D5: ['D', 0, 5], E5: ['E', 0, 5], F5: ['F', 0, 5], G5: ['G', 0, 5], A5: ['A', 0, 5],
+  G4: ['G', 0, 4], 'G#4': ['G', 1, 4], A4: ['A', 0, 4], Bb4: ['B', -1, 4], B4: ['B', 0, 4],
+  C5: ['C', 0, 5], 'C#5': ['C', 1, 5], D5: ['D', 0, 5], 'D#5': ['D', 1, 5],
+  E5: ['E', 0, 5], F5: ['F', 0, 5], 'F#5': ['F', 1, 5], G5: ['G', 0, 5], A5: ['A', 0, 5],
 };
 
 function beatsToType(beats) {
-  if (beats <= 0.5) return { type: 'eighth', dots: 0 };
-  if (beats <= 1.0) return { type: 'quarter', dots: 0 };
-  if (beats <= 1.5) return { type: 'quarter', dots: 1 };
-  if (beats <= 2.0) return { type: 'half', dots: 0 };
-  if (beats <= 3.0) return { type: 'half', dots: 1 };
+  if (beats <= 0.26) return { type: '16th', dots: 0 };
+  if (beats <= 0.51) return { type: 'eighth', dots: 0 };
+  if (beats <= 0.76) return { type: 'eighth', dots: 1 };
+  if (beats <= 1.01) return { type: 'quarter', dots: 0 };
+  if (beats <= 1.51) return { type: 'quarter', dots: 1 };
+  if (beats <= 2.01) return { type: 'half', dots: 0 };
+  if (beats <= 3.01) return { type: 'half', dots: 1 };
   return { type: 'whole', dots: 0 };
 }
 
 export function songToMusicXML(song) {
-  const divisions = 2; // 2 divisions per quarter note -> eighth = 1, quarter = 2, half = 4
-  const fifths = song.keySignature === 'G' ? 1 : 0;
+  const divisions = 4; // 4 divisions per quarter note -> 16th = 1, eighth = 2, quarter = 4
+  const fifths = song.keySignature === 'G' ? 1 : (song.keySignature === 'F' ? -1 : 0);
   const [beatsPerBar, beatType] = song.timeSig || [4, 4];
+  const fullBarBeats = beatsPerBar * (4 / beatType);
 
-  // Group notes into measures
   const measures = [];
   let curMeasure = [];
   let curBeats = 0;
-  let barLimit = song.pickupBeats > 0 ? song.pickupBeats : beatsPerBar;
+  let barLimit = song.pickupBeats > 0 ? song.pickupBeats : fullBarBeats;
 
   const pushNote = (ev, beatsOverride = null, tieStart = false, tieStop = false) => {
     const b = beatsOverride ?? ev.beats;
@@ -39,7 +42,7 @@ export function songToMusicXML(song) {
       measures.push(curMeasure);
       curMeasure = [];
       curBeats = 0;
-      barLimit = beatsPerBar;
+      barLimit = fullBarBeats;
     }
   };
 
@@ -70,11 +73,21 @@ export function songToMusicXML(song) {
       : '';
 
     const notesXml = mNotes.map((ev) => {
-      const pitch = STEP_MAP[ev.note] || ['G', 0, 4];
+      const isRest = ev.note === 'REST';
       const dur = Math.max(1, Math.round(ev.beats * divisions));
       const { type, dots } = beatsToType(ev.beats);
-      const alterXml = pitch[1] !== 0 ? `<alter>${pitch[1]}</alter>` : '';
       const dotXml = dots ? '\n        <dot/>' : '';
+
+      if (isRest) {
+        return `      <note>
+        <rest/>
+        <duration>${dur}</duration>
+        <type>${type}</type>${dotXml}
+      </note>`;
+      }
+
+      const pitch = STEP_MAP[ev.note] || ['G', 0, 4];
+      const alterXml = pitch[1] !== 0 ? `<alter>${pitch[1]}</alter>` : '';
       const tieXml = [
         ev.tieStop ? '<tie type="stop"/>' : '',
         ev.tieStart ? '<tie type="start"/>' : '',

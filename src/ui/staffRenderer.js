@@ -10,33 +10,86 @@ import {
   Dot,
   Annotation,
   Accidental,
+  Articulation,
+  Fraction,
   Barline,
 } from 'vexflow';
 import { NOTE_BY_ID, formatNoteLabel } from '../data/fingerings.js';
 
 /**
- * Publication-Grade Sheet Music Engraving Renderer (powered by VexFlow)
+ * Publication-Grade Sheet Music Engraving Renderer (powered by VexFlow 5)
  *
- * Produces Noteflight / printed-textbook quality notation:
- *  - Authentic treble clef, key signature (G major F#), time signature (3/4, 4/4)
- *  - Properly beamed eighth notes, dotted notes, cross-barline ties (e.g. 5-beat long notes),
- *    curved slurs (圓滑線), breath marks (V), and "du" tonguing cues
- *  - Live active-note emerald highlighting & per-note pitch evaluation badges (✓ / ↑ / ↓ / ×)
+ * Produces printed-textbook quality notation across P3–P6:
+ *  - Treble clef, key signatures (C, G major 1♯, F major 1♭), time signatures (2/4, 3/4, 4/4, 6/8)
+ *  - Sixteenth notes, dotted eighths, rests, 6/8 compound beaming, staccato dots,
+ *    intra-bar & cross-barline ties, curved slurs (圓滑線), breath marks (V), and "du" tonguing cues
+ *  - Measure-aware inline accidentals (♯ / ♭ / ♮) relative to active key signature
+ *  - Live 60 FPS continuous horizontal playhead & per-note pitch evaluation badges (✓ / ↑ / ↓ / ×)
  */
 
 const VEX_KEY_MAP = {
   C4: 'c/4', D4: 'd/4', E4: 'e/4', F4: 'f/4', 'F#4': 'f#/4',
-  G4: 'g/4', A4: 'a/4', Bb4: 'bb/4', B4: 'b/4',
-  C5: 'c/5', D5: 'd/5', E5: 'e/5', F5: 'f/5', G5: 'g/5', A5: 'a/5',
+  G4: 'g/4', 'G#4': 'g#/4', A4: 'a/4', Bb4: 'bb/4', B4: 'b/4',
+  C5: 'c/5', 'C#5': 'c#/5', D5: 'd/5', 'D#5': 'd#/5', E5: 'e/5',
+  F5: 'f/5', 'F#5': 'f#/5', G5: 'g/5', A5: 'a/5',
 };
 
-function beatsToVexDuration(beats) {
-  if (beats <= 0.5) return { dur: '8', dotted: false };
-  if (beats <= 1.0) return { dur: 'q', dotted: false };
-  if (beats <= 1.5) return { dur: 'qd', dotted: true };
-  if (beats <= 2.0) return { dur: 'h', dotted: false };
-  if (beats <= 3.0) return { dur: 'hd', dotted: true };
-  return { dur: 'w', dotted: false };
+const NOTE_PITCH_INFO = {
+  C4: { step: 'C', alter: 0, oct: 4 },
+  D4: { step: 'D', alter: 0, oct: 4 },
+  E4: { step: 'E', alter: 0, oct: 4 },
+  F4: { step: 'F', alter: 0, oct: 4 },
+  'F#4': { step: 'F', alter: 1, oct: 4 },
+  G4: { step: 'G', alter: 0, oct: 4 },
+  'G#4': { step: 'G', alter: 1, oct: 4 },
+  A4: { step: 'A', alter: 0, oct: 4 },
+  Bb4: { step: 'B', alter: -1, oct: 4 },
+  B4: { step: 'B', alter: 0, oct: 4 },
+  C5: { step: 'C', alter: 0, oct: 5 },
+  'C#5': { step: 'C', alter: 1, oct: 5 },
+  D5: { step: 'D', alter: 0, oct: 5 },
+  'D#5': { step: 'D', alter: 1, oct: 5 },
+  E5: { step: 'E', alter: 0, oct: 5 },
+  F5: { step: 'F', alter: 0, oct: 5 },
+  'F#5': { step: 'F', alter: 1, oct: 5 },
+  G5: { step: 'G', alter: 0, oct: 5 },
+  A5: { step: 'A', alter: 0, oct: 5 },
+};
+
+const KEY_SIG_DEFAULTS = {
+  C: {},
+  G: { F: 1 },
+  F: { B: -1 },
+};
+
+function beatsToVexDuration(beats, isRest = false) {
+  let base = 'q';
+  let dotted = false;
+  if (beats <= 0.26) {
+    base = '16';
+  } else if (beats <= 0.51) {
+    base = '8';
+  } else if (beats <= 0.76) {
+    base = '8';
+    dotted = true;
+  } else if (beats <= 1.01) {
+    base = 'q';
+  } else if (beats <= 1.51) {
+    base = 'q';
+    dotted = true;
+  } else if (beats <= 2.01) {
+    base = 'h';
+  } else if (beats <= 3.01) {
+    base = 'h';
+    dotted = true;
+  } else {
+    base = 'w';
+  }
+
+  if (isRest) {
+    return { dur: `${base}r`, dotted };
+  }
+  return { dur: dotted ? `${base}d` : base, dotted };
 }
 
 /**
@@ -91,15 +144,16 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
 }
 
 /**
- * Group a song's notes into measures (splitting 5-beat tied notes across barlines)
- * so VexFlow can engrave each measure with exact barlines, beams, ties, and slurs.
+ * Group a song's notes into measures (supporting 2/4, 3/4, 4/4, and 6/8 where 6/8 = 3.0 quarter-beats)
+ * and split cross-barline tied notes cleanly across barlines.
  */
 export function computeScoreLayout(song) {
-  const [beatsPerBar] = song.timeSig || [4, 4];
+  const [beatsPerBar, beatValue] = song.timeSig || [4, 4];
+  const fullBarBeats = beatsPerBar * (4 / beatValue);
   const measures = [];
   let curNotes = [];
   let curBeats = 0;
-  let barLimit = song.pickupBeats > 0 ? song.pickupBeats : beatsPerBar;
+  let barLimit = song.pickupBeats > 0 ? song.pickupBeats : fullBarBeats;
   let measureNum = song.pickupBeats > 0 ? 0 : 1;
 
   const flushMeasure = () => {
@@ -108,39 +162,40 @@ export function computeScoreLayout(song) {
     curNotes = [];
     curBeats = 0;
     measureNum += 1;
-    barLimit = beatsPerBar;
+    barLimit = fullBarBeats;
   };
 
+  let prevIntraTied = false;
   song.notes.forEach((ev, origIdx) => {
+    const isTiedEnd = prevIntraTied;
+    prevIntraTied = Boolean(ev.tieToNext);
+
     if (ev.tieSplit && ev.tieSplit.length === 2) {
-      // Part 1 of tie (e.g. 3 beats filling current 3/4 bar)
-      curNotes.push({ ...ev, beats: ev.tieSplit[0], origIdx, tiePart: 'start' });
+      curNotes.push({ ...ev, beats: ev.tieSplit[0], origIdx, tiePart: 'start', isIntraTieEnd: isTiedEnd });
       curBeats += ev.tieSplit[0];
       if (curBeats >= barLimit - 0.001) flushMeasure();
 
-      // Part 2 of tie (e.g. 2 beats in next bar)
       curNotes.push({ ...ev, beats: ev.tieSplit[1], origIdx, tiePart: 'end', breathAfter: ev.breathAfter });
       curBeats += ev.tieSplit[1];
       if (curBeats >= barLimit - 0.001) flushMeasure();
     } else {
-      curNotes.push({ ...ev, origIdx, tiePart: null });
+      curNotes.push({ ...ev, origIdx, tiePart: null, isIntraTieEnd: isTiedEnd });
       curBeats += ev.beats;
       if (curBeats >= barLimit - 0.001) flushMeasure();
     }
   });
   flushMeasure();
 
-  // Pre-compute measure widths for clean horizontal scrolling
   let xCursor = 16;
   const measureMeta = measures.map((m, idx) => {
-    const extraHeader = idx === 0 ? 96 : 18;
-    const width = Math.max(105, extraHeader + m.notes.length * 44);
+    const extraHeader = idx === 0 ? 104 : 20;
+    const perNoteW = m.notes.some((n) => n.beats <= 0.26) ? 38 : 44;
+    const width = Math.max(108, extraHeader + m.notes.length * perNoteW);
     const meta = { ...m, x: xCursor, width };
     xCursor += width;
     return meta;
   });
 
-  // Track approximate X center for each original note index (updated accurately after VexFlow draw)
   const items = song.notes.map((ev, idx) => ({
     index: idx,
     ...ev,
@@ -173,11 +228,15 @@ export function renderScrollingScore(container, song, layout, {
   const ctx = renderer.getContext();
 
   const [beatsPerBar, beatValue] = song.timeSig || [4, 4];
-  const allRenderedEntries = []; // { origIdx, vfNote, ev, stave }
+  const keySig = song.keySignature || 'C';
+  const keyDefaults = KEY_SIG_DEFAULTS[keySig] || {};
+
+  const allRenderedEntries = [];
   const slurPairs = [];
   const tiePairs = [];
   let pendingSlurStart = null;
   let pendingTieStart = null;
+  let pendingIntraTieStart = null;
 
   layout.measures.forEach((m, mIdx) => {
     const isFirst = mIdx === 0;
@@ -186,7 +245,8 @@ export function renderScrollingScore(container, song, layout, {
     const stave = new Stave(m.x, 40, m.width);
     if (isFirst) {
       stave.addClef('treble');
-      if (song.keySignature === 'G') stave.addKeySignature('G');
+      if (keySig === 'G') stave.addKeySignature('G');
+      else if (keySig === 'F') stave.addKeySignature('F');
       stave.addTimeSignature(`${beatsPerBar}/${beatValue}`);
     }
     if (isLast) {
@@ -198,26 +258,48 @@ export function renderScrollingScore(container, song, layout, {
     stave.setContext(ctx).draw();
 
     const vfNotes = [];
+    const measureAlter = {};
 
     m.notes.forEach((ev) => {
-      const noteObj = NOTE_BY_ID[ev.note];
-      const key = VEX_KEY_MAP[ev.note] || 'g/4';
-      const { dur, dotted } = beatsToVexDuration(ev.beats);
+      const isRest = ev.note === 'REST';
+      const noteObj = isRest ? null : NOTE_BY_ID[ev.note];
+      const key = isRest ? 'b/4' : (VEX_KEY_MAP[ev.note] || 'g/4');
+      const { dur, dotted } = beatsToVexDuration(ev.beats, isRest);
 
-      const sn = new StaveNote({
-        keys: [key],
-        duration: dur,
-        autoStem: true,
-      });
+      const sn = new StaveNote(
+        isRest
+          ? { keys: [key], duration: dur }
+          : { keys: [key], duration: dur, autoStem: true }
+      );
 
       if (dotted) {
         Dot.buildAndAttach([sn], { all: true });
       }
 
-      // Color notehead based on active playback or mic evaluation result
+      // Measure-aware inline accidental relative to key signature
+      if (!isRest && ev.tiePart !== 'end' && !ev.isIntraTieEnd) {
+        const pInfo = NOTE_PITCH_INFO[ev.note];
+        if (pInfo) {
+          const stepOct = `${pInfo.step}${pInfo.oct}`;
+          const expectedAlter = stepOct in measureAlter
+            ? measureAlter[stepOct]
+            : (keyDefaults[pInfo.step] || 0);
+          if (pInfo.alter !== expectedAlter) {
+            const accSym = pInfo.alter === 1 ? '#' : (pInfo.alter === -1 ? 'b' : 'n');
+            sn.addModifier(new Accidental(accSym));
+            measureAlter[stepOct] = pInfo.alter;
+          }
+        }
+      }
+
+      if (!isRest && ev.staccato) {
+        sn.addModifier(new Articulation('a.'));
+      }
+
+      // Color notehead / rest
       const isActive = ev.origIdx === activeIndex;
-      const res = results[ev.origIdx];
-      let color = '#1e293b';
+      const res = isRest ? null : results[ev.origIdx];
+      let color = isRest ? '#475569' : '#1e293b';
       if (isActive) {
         color = '#059669';
       } else if (res) {
@@ -228,8 +310,8 @@ export function renderScrollingScore(container, song, layout, {
       }
       sn.setStyle({ fillStyle: color, strokeStyle: color });
 
-      // Pitch/Solfege name above (skip duplicate label on 2nd half of tied note)
-      if (noteObj && ev.tiePart !== 'end') {
+      // Pitch/Solfege name above (skip rests & tied continuation heads)
+      if (noteObj && ev.tiePart !== 'end' && !ev.isIntraTieEnd) {
         const pitchAnn = new Annotation(formatNoteLabel(noteObj, labelMode))
           .setFont('Plus Jakarta Sans', 12, 'bold')
           .setVerticalJustification(Annotation.VerticalJustify.TOP);
@@ -244,20 +326,23 @@ export function renderScrollingScore(container, song, layout, {
         sn.addModifier(breathAnn);
       }
 
-      // Bottom label: evaluation badge if graded, otherwise "du" / "-" or "1-2-3-4-5"
+      // Bottom label: evaluation badge if graded, otherwise "du" / "-" or 5-beat count
       let bottomText = '';
-      if (res && ev.tiePart !== 'end') {
-        const iconMap = { ok: '✓', sharp: '↑', flat: '↓', wrong: '×' };
-        const centsStr = typeof res.cents === 'number' && res.status !== 'wrong'
-          ? ` ${res.cents >= 0 ? '+' : ''}${res.cents}`
-          : '';
-        bottomText = `${iconMap[res.status]}${centsStr}`;
-      } else if (ev.tiePart === 'start') {
-        bottomText = '1 2 3';
-      } else if (ev.tiePart === 'end') {
-        bottomText = '4 5';
-      } else if (ev.tongue) {
-        bottomText = ev.tongue;
+      const isFiveBeatSplit = ev.tieSplit && ev.tieSplit[0] === 3 && ev.tieSplit[1] === 2;
+      if (!isRest) {
+        if (res && ev.tiePart !== 'end') {
+          const iconMap = { ok: '✓', sharp: '↑', flat: '↓', wrong: '×' };
+          const centsStr = typeof res.cents === 'number' && res.status !== 'wrong'
+            ? ` ${res.cents >= 0 ? '+' : ''}${res.cents}`
+            : '';
+          bottomText = `${iconMap[res.status]}${centsStr}`;
+        } else if (isFiveBeatSplit && ev.tiePart === 'start') {
+          bottomText = '1 2 3';
+        } else if (isFiveBeatSplit && ev.tiePart === 'end') {
+          bottomText = '4 5';
+        } else if (ev.tiePart !== 'end' && ev.tongue) {
+          bottomText = ev.tongue;
+        }
       }
 
       if (bottomText) {
@@ -270,26 +355,38 @@ export function renderScrollingScore(container, song, layout, {
       vfNotes.push(sn);
       allRenderedEntries.push({ origIdx: ev.origIdx, vfNote: sn, ev, stave });
 
-      // Track slurs (圓滑線) & ties (連結線)
-      if (ev.slurStart) pendingSlurStart = sn;
-      if (ev.slurEnd && pendingSlurStart) {
-        slurPairs.push([pendingSlurStart, sn]);
-        pendingSlurStart = null;
-      }
-      if (ev.tiePart === 'start') pendingTieStart = sn;
-      if (ev.tiePart === 'end' && pendingTieStart) {
-        tiePairs.push([pendingTieStart, sn]);
-        pendingTieStart = null;
+      // Track slurs (圓滑線) & ties (跨小節或小節內連結線)
+      if (!isRest) {
+        if (pendingIntraTieStart) {
+          tiePairs.push([pendingIntraTieStart, sn]);
+          pendingIntraTieStart = null;
+        }
+        if (ev.tieToNext) {
+          pendingIntraTieStart = sn;
+        }
+        if (ev.slurStart) pendingSlurStart = sn;
+        if (ev.slurEnd && pendingSlurStart) {
+          slurPairs.push([pendingSlurStart, sn]);
+          pendingSlurStart = null;
+        }
+        if (ev.tiePart === 'start') pendingTieStart = sn;
+        if (ev.tiePart === 'end' && pendingTieStart) {
+          tiePairs.push([pendingTieStart, sn]);
+          pendingTieStart = null;
+        }
       }
     });
 
-    // Generate authentic beamed eighth-note groups
-    const beams = Beam.generateBeams(vfNotes);
+    // Generate authentic beamed groups (3+3 eighth-note compound grouping for 6/8)
+    const beamConfig = (beatsPerBar === 6 && beatValue === 8)
+      ? { groups: [new Fraction(3, 8), new Fraction(3, 8)] }
+      : undefined;
+    const beams = Beam.generateBeams(vfNotes, beamConfig);
 
     const voice = new Voice({ numBeats: beatsPerBar, beatValue }).setStrict(false);
     voice.addTickables(vfNotes);
 
-    const usableWidth = Math.max(55, m.width - (isFirst ? 108 : 26));
+    const usableWidth = Math.max(55, m.width - (isFirst ? 116 : 26));
     new Formatter().joinVoices([voice]).format([voice], usableWidth);
     voice.draw(ctx, stave);
 
@@ -298,7 +395,7 @@ export function renderScrollingScore(container, song, layout, {
     });
   });
 
-  // Draw ties across barlines
+  // Draw ties
   tiePairs.forEach(([fromNote, toNote]) => {
     const tie = new StaveTie({
       firstNote: fromNote,
@@ -309,9 +406,7 @@ export function renderScrollingScore(container, song, layout, {
     tie.setContext(ctx).draw();
   });
 
-  // Draw red curved slurs (圓滑線) following proper engraving rules:
-  //   Stems UP (+1)   -> slur curves BELOW the noteheads (invert: false in VexFlow Curve)
-  //   Stems DOWN (-1) -> slur curves ABOVE the noteheads (invert: true in VexFlow Curve)
+  // Draw red curved slurs (圓滑線): stem up -> curve below; stem down -> curve above
   slurPairs.forEach(([fromNote, toNote]) => {
     const stemsUp = (fromNote.getStemDirection?.() ?? 1) === 1;
     const curve = new Curve(fromNote, toNote, {
@@ -328,10 +423,9 @@ export function renderScrollingScore(container, song, layout, {
     ctx.restore();
   });
 
-  // Update exact note X positions in layout.items, draw active note badge & 60fps live playhead cursor
   const svg = container.querySelector('svg');
   if (svg) {
-    const trailingRunway = 640; // Extra scrollable runway so staff keeps gliding smoothly to the very last note
+    const trailingRunway = 640;
     const totalSvgW = W + trailingRunway;
     const targetH = Math.round(154 * staffZoom);
     const scale = targetH / H;
@@ -375,7 +469,6 @@ export function renderScrollingScore(container, song, layout, {
       }
     });
 
-    // Live continuous 60fps playhead bar (updated smoothly via updateStaffPlayhead)
     const phGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     phGroup.setAttribute('class', 'staff-live-playhead');
     phGroup.style.display = activeSvgX !== null ? '' : 'none';
@@ -424,4 +517,3 @@ export function updateStaffPlayhead(container, layout, curSvgX, anchorPx = 124) 
     svg.style.transform = `translate3d(${(-offsetPx).toFixed(2)}px, 0, 0)`;
   }
 }
-

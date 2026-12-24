@@ -22,7 +22,7 @@ function getNotePalette(noteId) {
   if (['C4', 'D4', 'E4'].includes(noteId)) {
     return { fill: '#f04438', rim: '#ffffff', dark: '#991b1b', tag: '低音' };
   }
-  if (['E5', 'F5', 'G5', 'A5'].includes(noteId)) {
+  if (['E5', 'F5', 'F#5', 'G5', 'A5'].includes(noteId)) {
     return { fill: '#12a5d9', rim: '#ffffff', dark: '#075985', tag: '半孔' };
   }
   return { fill: '#f59e0b', rim: '#ffffff', dark: '#92400e', tag: '' };
@@ -34,6 +34,7 @@ export class TaikoGameLane {
     this.ctx = canvas.getContext('2d');
     this.song = null;
     this.events = [];
+    this.playableCount = 1;
     this.labelMode = 'pitch';
     this.mode = 'demo'; // 'demo' | 'grade'
 
@@ -68,9 +69,11 @@ export class TaikoGameLane {
 
     let beatCursor = 0;
     song.notes.forEach((ev, idx) => {
-      const noteObj = NOTE_BY_ID[ev.note];
+      const isRest = ev.note === 'REST';
+      const noteObj = isRest ? null : NOTE_BY_ID[ev.note];
       this.events.push({
         index: idx,
+        isRest,
         noteId: ev.note,
         noteObj,
         startBeat: beatCursor,
@@ -85,6 +88,7 @@ export class TaikoGameLane {
       beatCursor += ev.beats;
     });
 
+    this.playableCount = Math.max(1, this.events.filter((e) => !e.isRest).length);
     this.resetStats();
   }
 
@@ -118,9 +122,9 @@ export class TaikoGameLane {
 
   recordJudgment(noteIndex, status, cents = 0, rhythmMs = 0) {
     const ev = this.events[noteIndex];
-    if (!ev || ev.judged) return;
+    if (!ev || ev.isRest || ev.judged) return;
 
-    const totalNotes = Math.max(1, this.events.length);
+    const totalNotes = Math.max(1, this.playableCount);
     const soulStep = 100 / totalNotes;
 
     let label = '良！';
@@ -434,14 +438,19 @@ export class TaikoGameLane {
     const curBeat = this._getCurrentSongBeat();
 
     // 3. Beat / Measure Vertical Grid Lines scrolling right -> left
-    const beatsPerBar = this.song?.timeSig?.[0] || 4;
-    const startGridBeat = Math.floor(curBeat - 1);
-    const endGridBeat = Math.ceil(curBeat + (W - HIT_X) / PX_PER_BEAT + 2);
-    for (let b = startGridBeat; b <= endGridBeat; b++) {
+    const [bpb, bv] = this.song?.timeSig || [4, 4];
+    const barQuarterBeats = bpb * (4 / bv);
+    const pickup = this.song?.pickupBeats || 0;
+    const gridStep = (bpb === 6 && bv === 8) ? 1.5 : 1;
+    const startGridIdx = Math.floor((curBeat - 1) / gridStep);
+    const endGridIdx = Math.ceil((curBeat + (W - HIT_X) / PX_PER_BEAT + 2) / gridStep);
+    for (let gi = startGridIdx; gi <= endGridIdx; gi++) {
+      const b = gi * gridStep;
       if (b < 0) continue;
       const x = HIT_X + (b - curBeat) * PX_PER_BEAT;
       if (x < 90 || x > W) continue;
-      const isBar = b % beatsPerBar === 0;
+      const rel = b - pickup;
+      const isBar = rel >= -0.001 && Math.abs(rel - Math.round(rel / barQuarterBeats) * barQuarterBeats) < 0.01;
       ctx.strokeStyle = isBar ? 'rgba(255, 204, 41, 0.36)' : 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = isBar ? 2 : 1;
       ctx.beginPath();
@@ -484,11 +493,21 @@ export class TaikoGameLane {
 
       if (xEnd < 80 || xStart > W + 80) continue;
 
-      const { fill, rim, dark, tag } = ev.palette;
+      if (ev.isRest) {
+        if (ev.breathAfter) {
+          ctx.fillStyle = '#ffcc29';
+          ctx.font = '900 12.5px "M PLUS Rounded 1c", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('V 吸氣', xEnd - 12, laneTop + 16);
+        }
+        continue;
+      }
+
+      const { fill, rim, tag } = ev.palette;
       const isLong = ev.beats >= 1.5;
 
       // Slur festival ribbon connecting to next note
-      if (ev.slurStart && this.events[i + 1]) {
+      if (ev.slurStart && this.events[i + 1] && !this.events[i + 1].isRest) {
         const nextX = HIT_X + (this.events[i + 1].startBeat - curBeat) * PX_PER_BEAT;
         ctx.strokeStyle = '#ff6b9d';
         ctx.lineWidth = 6;
@@ -518,7 +537,7 @@ export class TaikoGameLane {
       }
 
       // Iconic Taiko Note Orb (Thick Ink Outline + White Inner Rim + Glossy Top)
-      const r = ev.beats <= 0.5 ? 21 : 25;
+      const r = ev.beats <= 0.26 ? 18 : (ev.beats <= 0.51 ? 21 : 25);
       ctx.beginPath();
       ctx.arc(xStart, laneMidY, r, 0, Math.PI * 2);
       ctx.fillStyle = fill;
@@ -535,15 +554,16 @@ export class TaikoGameLane {
 
       // Glossy highlight arc
       ctx.beginPath();
-      ctx.arc(xStart, laneMidY - 3, r - 6, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(xStart, laneMidY - 3, Math.max(6, r - 6), Math.PI * 1.15, Math.PI * 1.85);
       ctx.strokeStyle = 'rgba(255,255,255,0.45)';
       ctx.lineWidth = 3;
       ctx.stroke();
 
       // Inner crisp note label
-      const lbl = formatNoteLabel(ev.noteObj, this.labelMode);
+      const lbl = ev.noteObj ? formatNoteLabel(ev.noteObj, this.labelMode) : '';
       ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${lbl.length > 3 ? 11 : 15.5}px "M PLUS Rounded 1c", sans-serif`;
+      const fontPx = r <= 18 ? (lbl.length > 2 ? 10.5 : 13) : (lbl.length > 3 ? 11 : 15.5);
+      ctx.font = `900 ${fontPx}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#231815';

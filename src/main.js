@@ -43,7 +43,9 @@ const state = {
   screen: 'portal', // 'portal' | 'studio'
   portalStep: 'grade', // 'grade' | 'mode' | 'songs'
   grade: 'p4', // 'p3' | 'p4' | 'p5' | 'p6'
+  termFilter: 'all', // 'all' | '上學期' | '下學期'
   mode: 'learn', // 'learn' | 'quiz' | 'play'
+  learnSubTab: '3d', // '3d' | 'chart'
   playSessionMode: 'demo', // 'demo' | 'grade'
   system: 'baroque', // 'baroque' | 'german'
   labelMode: 'pitch', // 'pitch' | 'solfege' | 'both'
@@ -109,6 +111,8 @@ const dom = {
   songsStageTitle: document.getElementById('songs-stage-title'),
   songsPreviewPill: document.getElementById('songs-preview-pill'),
   portalSongBanners: document.getElementById('portal-song-banners'),
+  portalTermPills: document.querySelectorAll('#portal-term-filter .term-pill'),
+  studioTermPills: document.querySelectorAll('#studio-term-filter .term-pill'),
   ssDiffBadge: document.getElementById('ss-diff-badge'),
   ssTitle: document.getElementById('ss-title'),
   ssSubtitle: document.getElementById('ss-subtitle'),
@@ -172,7 +176,15 @@ const dom = {
   btnLblSolfege: document.getElementById('btn-lbl-solfege'),
   btnLblBoth: document.getElementById('btn-lbl-both'),
 
-  // Learn
+  // Learn (3D Interactive + Textbook Fingering Chart Sub-Tab)
+  learnSubTabs: document.querySelectorAll('.learn-subtab[data-learn-sub]'),
+  learnSub3d: document.getElementById('learn-sub-3d'),
+  learnSubChart: document.getElementById('learn-sub-chart'),
+  chartQuickNotes: document.getElementById('chart-quick-notes'),
+  fingeringChartFrame: document.getElementById('fingering-chart-frame'),
+  btnChartZoom: document.getElementById('btn-chart-zoom'),
+  chartZoomModal: document.getElementById('chart-zoom-modal'),
+  btnChartZoomClose: document.getElementById('btn-chart-zoom-close'),
   learnMiniStaff: document.getElementById('learn-mini-staff'),
   learnNoteBadge: document.getElementById('learn-note-badge'),
   learnNoteTitle: document.getElementById('learn-note-title'),
@@ -317,11 +329,21 @@ function getActiveSong() {
   return SONGS.find((s) => s.id === state.selectedSongId) || SONGS[0];
 }
 
+function getPlayableNoteCount(song) {
+  if (!song || !Array.isArray(song.notes)) return 0;
+  return song.notes.filter((n) => n.note !== 'REST').length;
+}
+
 function getTargetNoteForAnalyzer() {
   if (state.mode === 'play') {
     const song = getActiveSong();
-    const ev = song.notes[state.playNoteIndex >= 0 ? state.playNoteIndex : 0];
-    return ev ? NOTE_BY_ID[ev.note] : NOTE_BY_ID[state.selectedNoteId];
+    if (state.playNoteIndex >= 0) {
+      const ev = song.notes[state.playNoteIndex];
+      if (!ev || ev.note === 'REST') return null;
+      return NOTE_BY_ID[ev.note] || null;
+    }
+    const firstPlayable = song.notes.find((n) => n.note !== 'REST');
+    return firstPlayable ? NOTE_BY_ID[firstPlayable.note] : NOTE_BY_ID[state.selectedNoteId];
   }
   if (state.mode === 'quiz') {
     return NOTE_BY_ID[state.quizTargetId];
@@ -344,20 +366,56 @@ function updateThumbBadge(val) {
 }
 
 function updateTargetReadout() {
+  if (state.mode === 'play' && state.playNoteIndex >= 0) {
+    const song = getActiveSong();
+    const ev = song.notes[state.playNoteIndex];
+    if (ev && ev.note === 'REST') {
+      dom.readoutTarget.textContent = '休止符';
+      dom.readoutTargetHz.textContent = '靜音休止';
+      return;
+    }
+  }
   const target = getTargetNoteForAnalyzer();
   if (!target) return;
   dom.readoutTarget.textContent = formatNoteLabel(target, state.labelMode);
   dom.readoutTargetHz.textContent = `${target.freq.toFixed(1)} Hz`;
 }
 
-// ---- Learn Mode Rendering ----
-function renderNoteGrid() {
-  dom.noteGrid.innerHTML = '';
+// ---- Learn Mode Rendering (3D Interactive + Textbook Fingering Chart Sub-Tab) ----
+function setLearnSubTab(subTab = '3d') {
+  state.learnSubTab = subTab === 'chart' ? 'chart' : '3d';
+  if (dom.learnSubTabs) {
+    dom.learnSubTabs.forEach((btn) => {
+      const isAct = btn.dataset.learnSub === state.learnSubTab;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+  }
+  if (dom.learnSub3d) dom.learnSub3d.classList.toggle('hidden', state.learnSubTab !== '3d');
+  if (dom.learnSubChart) dom.learnSubChart.classList.toggle('hidden', state.learnSubTab !== 'chart');
+  if (state.learnSubTab === 'chart') {
+    renderChartQuickNotes();
+  }
+}
+
+function openChartZoomModal() {
+  if (dom.chartZoomModal) dom.chartZoomModal.classList.remove('hidden');
+}
+
+function closeChartZoomModal() {
+  if (dom.chartZoomModal) dom.chartZoomModal.classList.add('hidden');
+}
+
+function populateNoteButtons(container) {
+  if (!container) return;
+  container.innerHTML = '';
+  const gradeMeta = GRADES.find((g) => g.id === state.grade);
+  const gradeSet = new Set(gradeMeta?.rangeIds || []);
   RECORDER_NOTES.forEach((note) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'note-btn';
-    if (note.grade4Core) btn.classList.add('grade4-core');
+    if (gradeSet.has(note.id)) btn.classList.add('grade4-core');
     if (note.id === state.selectedNoteId) btn.classList.add('active');
     btn.dataset.noteId = note.id;
 
@@ -368,8 +426,17 @@ function renderNoteGrid() {
     btn.addEventListener('click', () => {
       selectNote(note.id, { playSound: true });
     });
-    dom.noteGrid.appendChild(btn);
+    container.appendChild(btn);
   });
+}
+
+function renderNoteGrid() {
+  populateNoteButtons(dom.noteGrid);
+  populateNoteButtons(dom.chartQuickNotes);
+}
+
+function renderChartQuickNotes() {
+  populateNoteButtons(dom.chartQuickNotes);
 }
 
 function renderFingerButtons(leftContainer, rightContainer) {
@@ -396,11 +463,13 @@ function renderFingerButtons(leftContainer, rightContainer) {
 function renderLearnHero() {
   const note = NOTE_BY_ID[state.selectedNoteId];
   renderSingleNoteStaff(dom.learnMiniStaff, note, { labelMode: state.labelMode });
+  const gradeMeta = GRADES.find((g) => g.id === state.grade);
+  const inGrade = gradeMeta?.rangeIds?.includes(note?.id);
 
   if (note) {
-    dom.learnNoteBadge.textContent = note.grade4New
-      ? '★ 小四教材重點新音'
-      : (note.grade4Core ? '小四核心音' : '延伸音域');
+    dom.learnNoteBadge.textContent = inGrade
+      ? `★ ${gradeMeta.label} 教材音域`
+      : (note.accidental ? '半音／變化音' : '進階延伸音域');
     dom.learnNoteTitle.textContent = formatNoteLabel(note, state.labelMode);
     dom.learnNoteSub.textContent = `${note.fullLabel} · ${note.solfege} (${note.freq.toFixed(0)} Hz)`;
     dom.learnBreath.textContent = note.breath;
@@ -464,7 +533,7 @@ function handleToggleHole(holeIndex) {
       dom.learnNoteBadge.textContent = '自訂按指';
       dom.learnNoteTitle.textContent = '？';
       dom.learnNoteSub.textContent = '未對應標準高音笛指法';
-      dom.learnTipBox.textContent = '此組按指未對應常用標準音，可以參考上方音符格再微調。';
+      dom.learnTipBox.textContent = '此組按指未對應常用標準音，可以參考上方音符格或「牧童笛指法圖」再微調。';
     }
   } else if (state.mode === 'quiz' && matched && state.isBlowing) {
     synth.startNote(matched.freq, { legato: true });
@@ -474,8 +543,13 @@ function handleToggleHole(holeIndex) {
 // ---- Quiz Mode ----
 function getQuizPool() {
   const scope = dom.quizScope.value;
-  if (scope === 'grade4-new') return RECORDER_NOTES.filter((n) => ['D4', 'E4', 'D5', 'E5'].includes(n.id));
-  if (scope === 'grade4-core') return RECORDER_NOTES.filter((n) => n.grade4Core);
+  if (scope === 'grade-current') {
+    const gradeMeta = GRADES.find((g) => g.id === state.grade);
+    const pool = RECORDER_NOTES.filter((n) => gradeMeta?.rangeIds?.includes(n.id));
+    if (pool.length > 0) return pool;
+  }
+  if (scope === 'grade4-new') return RECORDER_NOTES.filter((n) => ['D4', 'E4', 'F#4', 'D5', 'E5'].includes(n.id));
+  if (scope === 'grade4-core') return RECORDER_NOTES.filter((n) => ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5'].includes(n.id));
   return RECORDER_NOTES;
 }
 
@@ -487,7 +561,6 @@ function nextQuizQuestion() {
   }
   state.quizTargetId = pick.id;
   state.quizAnswered = false;
-  // Reset fingers to open so student builds fingering from scratch
   state.manualHoles = [0, 0, 0, 0, 0, 0, 0, 0];
   recorder3D.setFingering(state.manualHoles, false);
   updateThumbBadge(0);
@@ -548,11 +621,90 @@ function markQuizCorrect(reason) {
 let currentLayout = null;
 let playbackTimers = [];
 
-function getSongsForCurrentGrade() {
-  return SONGS.filter((s) => s.grade === state.grade);
+const SONG_STAR_MAP = {
+  '三上核心': '★☆☆☆☆',
+  '三上進階': '★★☆☆☆',
+  '三上挑戰': '★★☆☆☆',
+  '三下暖身': '★★☆☆☆',
+  '三下核心': '★★☆☆☆',
+  '三下名曲': '★★★☆☆',
+  '四上暖身': '★★☆☆☆',
+  '四上專練': '★★★☆☆',
+  '四上核心': '★★★☆☆',
+  '四上解難': '★★★★☆',
+  '四上進階': '★★★☆☆',
+  '四上輪奏': '★★★☆☆',
+  '四上合奏': '★★★☆☆',
+  '四下暖身': '★★★☆☆',
+  '四下核心': '★★★☆☆',
+  '四下名曲': '★★★★☆',
+  '五上核心': '★★★★☆',
+  '五上名曲': '★★★★☆',
+  '五下暖身': '★★★☆☆',
+  '五下名曲': '★★★★☆',
+  '五下進階': '★★★★☆',
+  '五下輪奏': '★★★★☆',
+  '五下合奏': '★★★★★',
+  '六上暖身': '★★★★☆',
+  '六上核心': '★★★★☆',
+  '六上挑戰': '★★★★★',
+  '六上名曲': '★★★★★',
+  '六下暖身': '★★★★☆',
+  '六下核心': '★★★★☆',
+  '六下名曲': '★★★★★',
+  '六下合奏': '★★★★★',
+  '自訂': '★ 自訂',
+};
+
+function getSongsForCurrentGrade({ applyTerm = true } = {}) {
+  const gradeAll = SONGS.filter((s) => s.grade === state.grade);
+  if (!applyTerm || state.termFilter === 'all') return gradeAll;
+  const filtered = gradeAll.filter((s) => s.term === state.termFilter);
+  return filtered.length ? filtered : gradeAll;
+}
+
+function refreshTermFilterUI() {
+  const gradeAll = SONGS.filter((s) => s.grade === state.grade);
+  const t1Count = gradeAll.filter((s) => s.term === '上學期').length;
+  const t2Count = gradeAll.filter((s) => s.term === '下學期').length;
+
+  const updatePills = (pills, withIcons) => {
+    if (!pills) return;
+    pills.forEach((p) => {
+      const t = p.dataset.term;
+      p.classList.toggle('active', t === state.termFilter);
+      if (t === 'all') {
+        p.textContent = withIcons ? `📚 全學年 (${gradeAll.length})` : `全部 (${gradeAll.length})`;
+      } else if (t === '上學期') {
+        p.textContent = withIcons ? `🌱 上學期 (${t1Count})` : `上學期 (${t1Count})`;
+      } else if (t === '下學期') {
+        p.textContent = withIcons ? `🍂 下學期 (${t2Count})` : `下學期 (${t2Count})`;
+      }
+    });
+  };
+  updatePills(dom.portalTermPills, true);
+  updatePills(dom.studioTermPills, false);
+}
+
+function setTermFilter(nextTerm = 'all') {
+  state.termFilter = ['all', '上學期', '下學期'].includes(nextTerm) ? nextTerm : 'all';
+  refreshTermFilterUI();
+  const visibleSongs = getSongsForCurrentGrade();
+  if (state.selectedSongId !== 'custom-score' && !visibleSongs.some((s) => s.id === state.selectedSongId)) {
+    state.selectedSongId = visibleSongs[0]?.id || SONGS[0].id;
+    setPlaybackSpeed(1.0);
+  }
+  if (state.screen === 'portal' && state.portalStep === 'songs') {
+    renderPortalSongSelect();
+  }
+  if (state.screen === 'studio' && state.mode === 'play') {
+    renderSongList();
+    loadSelectedSong();
+  }
 }
 
 function renderSongList() {
+  refreshTermFilterUI();
   dom.songList.innerHTML = '';
   const gradeSongs = getSongsForCurrentGrade();
   if (!gradeSongs.some((s) => s.id === state.selectedSongId) && state.selectedSongId !== 'custom-score') {
@@ -566,15 +718,17 @@ function renderSongList() {
       title: '自訂課堂樂譜',
       subtitle: '老師／學生自行輸入音名與拍數',
       difficulty: '自訂',
+      term: '',
     },
   ];
-
-  const STAR_MAP = { '小三入門': '★☆☆☆☆', '基礎暖身': '★★☆☆☆', '指法專練': '★★★☆☆', '小四核心': '★★★☆☆', '小四解難': '★★★★☆', '小五預留': '★★★★☆', '小六預留': '★★★★★', '自訂': '★ 自訂' };
 
   allEntries.forEach((s) => {
     const best = getSongBestForActiveProfile(s.id);
     const champ = getSongChampion(s.id);
-    const stars = STAR_MAP[s.difficulty] || '★★★☆☆';
+    const stars = SONG_STAR_MAP[s.difficulty] || '★★★☆☆';
+    const termBadge = s.term
+      ? `<span class="song-term-badge ${s.term === '下學期' ? 'term-2' : 'term-1'}">${s.term}</span>`
+      : '';
     const bestHtml = best ? `<span class="taiko-best-pill">個人最佳 ${best.rank} · ${best.score}</span>` : '';
     const champHtml = champ
       ? `<div class="taiko-champion-line">👑 最高紀錄：${champ.holderName} · ${champ.score.toLocaleString()} 分 (${champ.rank})</div>`
@@ -585,7 +739,7 @@ function renderSongList() {
     btn.className = `song-card taiko-card ${state.selectedSongId === s.id ? 'active' : ''}`;
     btn.innerHTML = `
       <div>
-        <span class="song-card-title">${s.title}${bestHtml}</span>
+        <span class="song-card-title">${termBadge}${s.title}${bestHtml}</span>
         <span class="song-card-sub">${s.subtitle}</span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
           <span class="taiko-stars">${stars}</span>
@@ -640,7 +794,6 @@ function setPlaybackSpeed(nextSpeed = 1.0, { restartIfPlaying = false, updateLiv
       : `${song.title}（${effBpm} BPM · ${spd.toFixed(1)}x）`;
   }
 
-  // Real-time tempo change on Taiko Song Select stage so the player immediately hears the faster/slower speed!
   if (updateLivePreview && state.screen === 'portal' && state.portalStep === 'songs' && song) {
     taikoAudio.setPreviewSpeed(spd, song);
     if (!taikoAudio.bgmMuted && dom.songsPreviewPill) {
@@ -670,12 +823,13 @@ function loadSelectedSong() {
 
   const isDefaultSpd = Math.abs(state.speed - 1.0) < 0.01;
   const effBpm = Math.round((song.defaultBpm || 76) * state.speed);
+  const playableCount = getPlayableNoteCount(song);
   dom.songFocusTip.textContent = song.focusTip;
   dom.scoreActiveTitle.textContent = isDefaultSpd
     ? `${song.title}（${effBpm} BPM · 預設速度）`
     : `${song.title}（${effBpm} BPM · ${state.speed.toFixed(1)}x）`;
   dom.scoreLiveTip.textContent = song.focusTip;
-  dom.scoreProgressBadge.textContent = `0 / ${song.notes.length} 音`;
+  dom.scoreProgressBadge.textContent = `0 / ${playableCount} 音`;
   dom.playSummary.classList.add('hidden');
   renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
     labelMode: state.labelMode,
@@ -684,9 +838,11 @@ function loadSelectedSong() {
     staffZoom: state.staffZoom,
   });
   dom.scoreScrollContainer.scrollLeft = 0;
-  // Preview first note fingering on 3D recorder
-  if (song.notes[0]) {
-    const firstHoles = getFingering(song.notes[0].note, state.system);
+
+  // Preview first playable note fingering on 3D recorder
+  const firstPlayable = song.notes.find((n) => n.note !== 'REST');
+  if (firstPlayable) {
+    const firstHoles = getFingering(firstPlayable.note, state.system);
     recorder3D.setFingering(firstHoles, false);
     updateThumbBadge(firstHoles[0]);
   }
@@ -707,6 +863,10 @@ function clearPlaybackTimers() {
 
 function finalizeCurrentNoteEvaluation(noteIndex) {
   if (noteIndex < 0) return;
+  const song = getActiveSong();
+  const ev = song?.notes?.[noteIndex];
+  if (!ev || ev.note === 'REST') return;
+
   if (state.playSessionMode !== 'grade') {
     taikoLane.recordJudgment(noteIndex, 'demo');
     return;
@@ -719,7 +879,6 @@ function finalizeCurrentNoteEvaluation(noteIndex) {
     taikoLane.recordJudgment(noteIndex, 'wrong', 0, 0);
     return;
   }
-  // Median cents across samples
   const sortedCents = samples.map((s) => s.cents).sort((a, b) => a - b);
   const medianCents = sortedCents[Math.floor(sortedCents.length / 2)];
 
@@ -741,16 +900,18 @@ let standaloneMetroBeat = 0;
 
 function updateMetronomeUI() {
   const song = getActiveSong();
-  const beatsPerBar = song?.timeSig?.[0] || 4;
+  const [beatsPerBar, beatValue] = song?.timeSig || [4, 4];
   const effBpm = Math.round((song?.defaultBpm || 76) * state.speed);
 
   if (dom.metroBpmLabel) {
-    dom.metroBpmLabel.textContent = `${effBpm} BPM · ${beatsPerBar}/4`;
+    dom.metroBpmLabel.textContent = `${effBpm} BPM · ${beatsPerBar}/${beatValue}`;
   }
   if (dom.metroBeatDots) {
-    dom.metroBeatDots.innerHTML = Array.from({ length: beatsPerBar }, (_, i) => (
-      `<span class="metro-dot ${i === 0 ? 'accent' : ''}" data-beat="${i}">${i + 1}</span>`
-    )).join('');
+    const isCompound68 = beatsPerBar === 6 && beatValue === 8;
+    dom.metroBeatDots.innerHTML = Array.from({ length: beatsPerBar }, (_, i) => {
+      const isAccent = i === 0 || (isCompound68 && i === 3);
+      return `<span class="metro-dot ${isAccent ? 'accent' : ''}" data-beat="${i}">${i + 1}</span>`;
+    }).join('');
   }
 }
 
@@ -782,8 +943,9 @@ function toggleStandaloneMetronome() {
     return;
   }
   const song = getActiveSong();
-  const beatsPerBar = song?.timeSig?.[0] || 4;
-  const beatMs = (60000 / (song?.defaultBpm || 76)) / state.speed;
+  const [beatsPerBar, beatValue] = song?.timeSig || [4, 4];
+  const quarterMs = (60000 / (song?.defaultBpm || 76)) / state.speed;
+  const tickMs = quarterMs * (4 / beatValue);
   standaloneMetroBeat = 0;
 
   if (dom.btnMetroPreview) {
@@ -798,7 +960,7 @@ function toggleStandaloneMetronome() {
     standaloneMetroBeat += 1;
   };
   tick();
-  standaloneMetroTimer = setInterval(tick, beatMs);
+  standaloneMetroTimer = setInterval(tick, tickMs);
 }
 
 /**
@@ -815,7 +977,6 @@ async function startPlayback(sessionMode = 'demo') {
   state.playSessionMode = sessionMode;
   const isGradeMode = sessionMode === 'grade';
 
-  // In Self-Play Grading mode, automatically activate microphone!
   if (isGradeMode && !state.micActive) {
     const ok = await toggleMic(true);
     if (!ok) return;
@@ -830,27 +991,54 @@ async function startPlayback(sessionMode = 'demo') {
   dom.playSummary.classList.add('hidden');
   dom.scoreDrawer.classList.remove('hidden');
 
-  const beatMs = (60000 / song.defaultBpm) / state.speed;
+  const [beatsPerBar, beatValue] = song.timeSig || [4, 4];
+  const beatMs = (60000 / song.defaultBpm) / state.speed; // quarter-note ms
+  const unitMs = beatMs * (4 / beatValue); // 1 pulse unit (eighth in 6/8, quarter in x/4)
+  const fullBarQuarterBeats = beatsPerBar * (4 / beatValue);
   let offsetMs = 0;
-  let countInBeats = 0;
 
-  // Classroom Count-in ("① 點笛 → ② 點笛 → ③ 點笛 → ① 點笛 → ② 吸氣")
+  // Classroom Count-in adapted to 2/4, 3/4, 4/4, 6/8 & pickup beats!
   if (dom.chkCountin.checked) {
-    const steps = song.countInMode === 'pickup-3-4'
-      ? [
-          { label: '① 點笛', accent: true, breath: false },
-          { label: '② 點笛', accent: false, breath: false },
-          { label: '③ 點笛', accent: false, breath: false },
-          { label: '① 點笛', accent: true, breath: false },
-          { label: '② 吸氣', accent: false, breath: true },
-        ]
-      : [
-          { label: '① 點笛', accent: true, breath: false },
-          { label: '② 點笛', accent: false, breath: false },
-          { label: '③ 點笛', accent: false, breath: false },
-          { label: '④ 吸氣', accent: false, breath: true },
-        ];
-    countInBeats = steps.length;
+    const NUM_CIRCLES = ['①', '②', '③', '④', '⑤', '⑥'];
+    let steps = [];
+    if (beatsPerBar === 6 && beatValue === 8) {
+      steps = [
+        { label: '① 點笛', accent: true, breath: false, durMs: unitMs },
+        { label: '② 點笛', accent: false, breath: false, durMs: unitMs },
+        { label: '③ 點笛', accent: false, breath: false, durMs: unitMs },
+        { label: '④ 點笛', accent: false, breath: false, durMs: unitMs },
+        { label: '⑤ 點笛', accent: false, breath: false, durMs: unitMs },
+        { label: '⑥ 吸氣', accent: false, breath: true, durMs: unitMs },
+      ];
+    } else if (song.pickupBeats > 0) {
+      // Count 1 full bar + pre-pickup beats in next bar
+      const prePickupBeats = Math.max(1, Math.floor(fullBarQuarterBeats - song.pickupBeats + 0.001));
+      const remainMs = Math.max(0, (fullBarQuarterBeats - song.pickupBeats) * beatMs);
+      for (let i = 0; i < beatsPerBar; i++) {
+        steps.push({ label: `${NUM_CIRCLES[i] || i + 1} 點笛`, accent: i === 0, breath: false, durMs: beatMs });
+      }
+      for (let j = 0; j < prePickupBeats; j++) {
+        const isLast = j === prePickupBeats - 1;
+        const stepDur = isLast ? Math.max(beatMs * 0.5, remainMs - j * beatMs) : beatMs;
+        steps.push({
+          label: `${NUM_CIRCLES[j] || j + 1} ${isLast ? '吸氣' : '點笛'}`,
+          accent: j === 0,
+          breath: isLast,
+          durMs: stepDur,
+        });
+      }
+    } else {
+      const countLen = beatsPerBar === 2 ? 4 : beatsPerBar;
+      for (let i = 0; i < countLen; i++) {
+        const isLast = i === countLen - 1;
+        steps.push({
+          label: `${NUM_CIRCLES[i] || i + 1} ${isLast ? '吸氣' : '點笛'}`,
+          accent: i % beatsPerBar === 0,
+          breath: isLast,
+          durMs: beatMs,
+        });
+      }
+    }
 
     dom.countinOverlay.classList.remove('hidden');
     dom.countinPills.innerHTML = steps
@@ -875,7 +1063,7 @@ async function startPlayback(sessionMode = 'demo') {
         }
       }, offsetMs);
       playbackTimers.push(t);
-      offsetMs += beatMs;
+      offsetMs += st.durMs;
     });
 
     const hideTimer = setTimeout(() => {
@@ -884,33 +1072,36 @@ async function startPlayback(sessionMode = 'demo') {
     playbackTimers.push(hideTimer);
   }
 
-  // Launch smooth 60fps Taiko Game Lane synced to exact beat timeline!
+  const countInBeats = offsetMs / beatMs;
   taikoLane.start({ mode: sessionMode, speed: state.speed, countInBeats });
 
-  // Schedule interactive Metronome Helper across the entire song (Demo & Grade modes)
-  // Checks dom.chkMetronome.checked LIVE on every beat so students can toggle ON/OFF anytime!
-  const totalSongBeats = song.notes.reduce((sum, n) => sum + n.beats, 0);
-  const beatsPerBar = song.timeSig?.[0] || 4;
-  const pickupOffset = song.pickupBeats ? (beatsPerBar - song.pickupBeats) : 0;
-  for (let b = 0; b < Math.ceil(totalSongBeats); b++) {
+  // Schedule interactive Metronome Helper across the entire song
+  const totalSongQuarterBeats = song.notes.reduce((sum, n) => sum + n.beats, 0);
+  const totalUnits = Math.ceil(totalSongQuarterBeats / (4 / beatValue));
+  const pickupUnits = song.pickupBeats ? Math.round((fullBarQuarterBeats - song.pickupBeats) / (4 / beatValue)) : 0;
+  for (let u = 0; u < totalUnits; u++) {
     const mt = setTimeout(() => {
       if (!state.isPlaying) return;
-      const beatInBar = (b + pickupOffset) % beatsPerBar;
+      const beatInBar = (u + pickupUnits) % beatsPerBar;
       if (dom.chkMetronome.checked) {
         synth.playTap(beatInBar === 0);
         pulseMetronomeDot(beatInBar);
       }
-    }, offsetMs + b * beatMs);
+    }, offsetMs + u * unitMs);
     playbackTimers.push(mt);
   }
 
   const countInMs = offsetMs;
   const noteTimeline = [];
+  const totalPlayable = getPlayableNoteCount(song);
+  let playedCounter = 0;
 
-  // Schedule each note in the song
+  // Schedule each note or rest in the song
   song.notes.forEach((ev, idx) => {
-    const noteObj = NOTE_BY_ID[ev.note];
+    const isRest = ev.note === 'REST';
+    const noteObj = isRest ? null : NOTE_BY_ID[ev.note];
     const durMs = ev.beats * beatMs;
+    const myPlayedNum = isRest ? playedCounter : ++playedCounter;
     noteTimeline.push({ idx, startMs: offsetMs, endMs: offsetMs + durMs });
 
     const startTimer = setTimeout(() => {
@@ -922,25 +1113,26 @@ async function startPlayback(sessionMode = 'demo') {
       state.playNoteSamples = [];
       state.playNoteOnsetMs = null;
 
-      if (noteObj) {
+      if (isRest) {
+        if (!isGradeMode) synth.stopNote(false);
+        recorder3D.setBlowing(false);
+      } else if (noteObj) {
         const holes = getFingering(noteObj.id, state.system);
         recorder3D.setFingering(holes, true);
         recorder3D.setBlowing(true);
         updateThumbBadge(holes[0]);
 
-        // Only play synth melody in Demo Play mode (keep Self-Play Grading clean for mic!)
         if (!isGradeMode) {
-          const isLegato = ev.tongue === '-' || Boolean(ev.slurEnd);
+          const isLegato = ev.tongue === '-' || Boolean(ev.slurEnd) || Boolean(idx > 0 && song.notes[idx - 1]?.tieToNext);
           synth.startNote(noteObj.freq, { legato: isLegato, volume: 0.34 });
           taikoLane.recordJudgment(idx, 'demo');
         }
       }
 
-      dom.scoreProgressBadge.textContent = `${idx + 1} / ${song.notes.length} 音`;
-      dom.scoreLiveTip.textContent = ev.tip || song.focusTip;
+      dom.scoreProgressBadge.textContent = `${myPlayedNum} / ${totalPlayable} 音`;
+      dom.scoreLiveTip.textContent = ev.tip || (isRest ? '休止符：保持安靜並自然換氣預備下一句' : song.focusTip);
       updateTargetReadout();
 
-      // Re-render VexFlow active highlight & judgment badges while 60fps RAF loop keeps scroll position smooth!
       renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
         labelMode: state.labelMode,
         activeIndex: idx,
@@ -954,13 +1146,13 @@ async function startPlayback(sessionMode = 'demo') {
     }, offsetMs);
     playbackTimers.push(startTimer);
 
-    // Slight breath gap before next note unless slurred
-    if (!ev.slurStart) {
+    // Slight breath gap before next note unless slurred or tied
+    if (!isRest && !ev.slurStart && !ev.tieToNext) {
       const releaseTimer = setTimeout(() => {
         if (!state.isPlaying) return;
         if (!isGradeMode) synth.stopNote(false);
         recorder3D.setBlowing(false);
-      }, offsetMs + Math.max(80, durMs - (ev.breathAfter ? 140 : 45)));
+      }, offsetMs + Math.max(55, durMs - (ev.breathAfter ? 130 : 38)));
       playbackTimers.push(releaseTimer);
     }
 
@@ -989,7 +1181,6 @@ async function startPlayback(sessionMode = 'demo') {
         const leadInX = Math.max(24, firstSvgX - 54);
         curSvgX = leadInX + (firstSvgX - leadInX) * p;
       } else {
-        // Locate current note span on timeline and interpolate smoothly toward next note
         let slot = noteTimeline[noteTimeline.length - 1];
         for (let i = 0; i < noteTimeline.length; i++) {
           if (elapsed < noteTimeline[i].endMs) {
@@ -1403,19 +1594,9 @@ function showPortalModeStep(gradeId) {
   taikoAudio.startBgm();
 }
 
-const SONG_STAR_MAP = {
-  '小三入門': '★☆☆☆☆',
-  '基礎暖身': '★★☆☆☆',
-  '指法專練': '★★★☆☆',
-  '小四核心': '★★★☆☆',
-  '小四解難': '★★★★☆',
-  '小五預留': '★★★★☆',
-  '小六預留': '★★★★★',
-  '自訂': '★ 自訂',
-};
-
 function renderPortalSongSelect() {
   if (!dom.portalSongBanners) return;
+  refreshTermFilterUI();
   const gradeSongs = getSongsForCurrentGrade();
   if (!gradeSongs.some((s) => s.id === state.selectedSongId)) {
     state.selectedSongId = gradeSongs[0]?.id || SONGS[0].id;
@@ -1426,6 +1607,9 @@ function renderPortalSongSelect() {
     const champ = getSongChampion(s.id);
     const stars = SONG_STAR_MAP[s.difficulty] || '★★★☆☆';
     const isActive = state.selectedSongId === s.id;
+    const termBadge = s.term
+      ? `<span class="song-term-badge ${s.term === '下學期' ? 'term-2' : 'term-1'}">${s.term}</span>`
+      : '';
     const champTxt = champ
       ? `👑 ${champ.holderName} · ${champ.score.toLocaleString()} 分`
       : '👑 最高紀錄：虛位以待';
@@ -1435,7 +1619,7 @@ function renderPortalSongSelect() {
     btn.className = `portal-song-banner ${isActive ? 'active' : ''}`;
     btn.innerHTML = `
       <div>
-        <span class="psb-title">${s.title}</span>
+        <span class="psb-title">${termBadge}${s.title}</span>
         <span class="psb-sub">${s.subtitle}</span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
           <span class="taiko-stars">${stars}</span>
@@ -1462,7 +1646,9 @@ function renderPortalSongSelect() {
     const baseBpm = activeSong.defaultBpm || 76;
     const effBpm = Math.round(baseBpm * state.speed);
     const isDefaultSpd = Math.abs(state.speed - 1.0) < 0.01;
-    dom.ssDiffBadge.textContent = activeSong.difficulty || '精選樂曲';
+    dom.ssDiffBadge.textContent = activeSong.term
+      ? `${activeSong.term} · ${activeSong.difficulty || '精選樂曲'}`
+      : (activeSong.difficulty || '精選樂曲');
     dom.ssTitle.textContent = activeSong.title;
     dom.ssSubtitle.textContent = activeSong.subtitle;
     dom.ssStars.textContent = SONG_STAR_MAP[activeSong.difficulty] || '★★★☆☆';
@@ -1511,7 +1697,6 @@ function showPortalSongSelectStep() {
 }
 
 function enterStudio(mode, { autoStartMode = null } = {}) {
-  // Always silence portal BGM & song preview when entering 學指法 / 考考我 / 跟著吹!
   taikoAudio.stopBgm();
   taikoAudio.stopSongPreview();
 
@@ -1549,10 +1734,14 @@ function setGrade(gradeId) {
 
   dom.gradePills.forEach((p) => p.classList.toggle('active', p.dataset.grade === gradeId));
   dom.gradeSubtitle.textContent = `${g.label} · ${g.subtitle}`;
+  refreshTermFilterUI();
 
   const activeStu = getActiveStudent();
   const mascot = activeStu ? getMascotById(activeStu.mascotId) : getGradeMascot(gradeId);
   dom.brandMascot.innerHTML = mascot.svg;
+
+  renderNoteGrid();
+  renderLearnHero();
 
   if (state.mode === 'play') {
     renderSongList();
@@ -2172,9 +2361,43 @@ if (dom.ssSpeedButtons) {
   });
 }
 
-// Keyboard shortcuts: V F D S (Left 0-3), J K L ; (Right 4-7), Space (Blow)
+// Learn Fingering Sub-Tabs (互動學指法 vs 牧童笛指法圖) & Fullscreen Lightbox
+if (dom.learnSubTabs) {
+  dom.learnSubTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setLearnSubTab(btn.dataset.learnSub);
+    });
+  });
+}
+if (dom.btnChartZoom) dom.btnChartZoom.addEventListener('click', openChartZoomModal);
+if (dom.fingeringChartFrame) dom.fingeringChartFrame.addEventListener('click', openChartZoomModal);
+if (dom.btnChartZoomClose) dom.btnChartZoomClose.addEventListener('click', closeChartZoomModal);
+if (dom.chartZoomModal) {
+  dom.chartZoomModal.addEventListener('click', (e) => {
+    if (e.target === dom.chartZoomModal) closeChartZoomModal();
+  });
+}
+
+// Term Filter Pills (全學年 / 上學期 / 下學期) on both Portal Song Select & Studio Play Panel
+const bindTermPills = (pills, withSfx = false) => {
+  if (!pills) return;
+  pills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      if (withSfx) taikoAudio.playKa();
+      setTermFilter(pill.dataset.term);
+    });
+  });
+};
+bindTermPills(dom.portalTermPills, true);
+bindTermPills(dom.studioTermPills, false);
+
+// Keyboard shortcuts: V F D S (Left 0-3), J K L ; (Right 4-7), Space (Blow), Escape (close chart zoom)
 const KEY_TO_HOLE = { v: 0, f: 1, d: 2, s: 3, j: 4, k: 5, l: 6, ';': 7 };
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && dom.chartZoomModal && !dom.chartZoomModal.classList.contains('hidden')) {
+    closeChartZoomModal();
+    return;
+  }
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (state.screen !== 'studio') return;
   if (e.code === 'Space') {

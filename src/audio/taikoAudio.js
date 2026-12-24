@@ -263,8 +263,8 @@ export class TaikoAudioEngine {
 
     const bpm = this.previewSong.defaultBpm || 78;
     const beatMs = (60000 / bpm) / this.previewSpeed;
-    const durMs = Math.max(90, ev.beats * beatMs);
-    const noteObj = NOTE_BY_ID[ev.note];
+    const durMs = Math.max(70, ev.beats * beatMs);
+    const noteObj = ev.note === 'REST' ? null : NOTE_BY_ID[ev.note];
 
     if (noteObj) {
       this._playPreviewRecorderTone(noteObj.freq, durMs * 0.88);
