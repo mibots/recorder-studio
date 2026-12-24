@@ -10,6 +10,7 @@ import { GRADES, SONGS, parseCustomScore } from './data/songs.js';
 import { Recorder3DScene } from './scene/recorder3D.js';
 import { RecorderSynth } from './audio/recorderSynth.js';
 import { PitchAnalyzer } from './audio/pitchAnalyzer.js';
+import { TaikoAudioEngine } from './audio/taikoAudio.js';
 import {
   renderSingleNoteStaff,
   computeScoreLayout,
@@ -39,11 +40,13 @@ import {
 // ---- Application State ----
 const state = {
   screen: 'portal', // 'portal' | 'studio'
+  portalStep: 'grade', // 'grade' | 'mode' | 'songs'
   grade: 'p4', // 'p3' | 'p4' | 'p5' | 'p6'
   mode: 'learn', // 'learn' | 'quiz' | 'play'
   playSessionMode: 'demo', // 'demo' | 'grade'
   system: 'baroque', // 'baroque' | 'german'
   labelMode: 'pitch', // 'pitch' | 'solfege' | 'both'
+  staffZoom: 1.0,
   selectedNoteId: 'G4',
   manualHoles: [1, 1, 1, 1, 0, 0, 0, 0],
   isBlowing: false,
@@ -74,6 +77,7 @@ const state = {
 // ---- Core Engines ----
 const synth = new RecorderSynth();
 const analyzer = new PitchAnalyzer();
+const taikoAudio = new TaikoAudioEngine();
 
 const recorder3D = new Recorder3DScene(
   document.getElementById('recorder-canvas'),
@@ -92,12 +96,33 @@ const dom = {
   studioShell: document.getElementById('studio-shell'),
   portalStepGrade: document.getElementById('portal-step-grade'),
   portalStepMode: document.getElementById('portal-step-mode'),
+  portalStepSongs: document.getElementById('portal-step-songs'),
   portalGradeCards: document.querySelectorAll('[data-portal-grade]'),
   portalModeCards: document.querySelectorAll('[data-portal-mode]'),
   btnHubBack: document.getElementById('btn-hub-back'),
+  btnSongsBack: document.getElementById('btn-songs-back'),
   hubMascot: document.getElementById('hub-mascot'),
   hubGradeTitle: document.getElementById('hub-grade-title'),
   hubGradeSub: document.getElementById('hub-grade-sub'),
+  songsMascot: document.getElementById('songs-mascot'),
+  songsStageTitle: document.getElementById('songs-stage-title'),
+  songsPreviewPill: document.getElementById('songs-preview-pill'),
+  portalSongBanners: document.getElementById('portal-song-banners'),
+  ssDiffBadge: document.getElementById('ss-diff-badge'),
+  ssTitle: document.getElementById('ss-title'),
+  ssSubtitle: document.getElementById('ss-subtitle'),
+  ssStars: document.getElementById('ss-stars'),
+  ssBpm: document.getElementById('ss-bpm'),
+  ssChampion: document.getElementById('ss-champion'),
+  ssFocusTip: document.getElementById('ss-focus-tip'),
+  btnSsDemo: document.getElementById('btn-ss-demo'),
+  btnSsGrade: document.getElementById('btn-ss-grade'),
+  btnSsEnter: document.getElementById('btn-ss-enter'),
+  btnOpenSongSelect: document.getElementById('btn-open-song-select'),
+  btnStaffZoomOut: document.getElementById('btn-staff-zoom-out'),
+  btnStaffZoomIn: document.getElementById('btn-staff-zoom-in'),
+  staffZoomLabel: document.getElementById('staff-zoom-label'),
+  btnPortalBgm: document.getElementById('btn-portal-bgm'),
   btnPortalLogin: document.getElementById('btn-portal-login'),
   btnPortalLb: document.getElementById('btn-portal-lb'),
   btnPortalTeacher: document.getElementById('btn-portal-teacher'),
@@ -596,6 +621,7 @@ function loadSelectedSong() {
     labelMode: state.labelMode,
     activeIndex: -1,
     results: [],
+    staffZoom: state.staffZoom,
   });
   // Preview first note fingering on 3D recorder
   if (song.notes[0]) {
@@ -848,6 +874,7 @@ async function startPlayback(sessionMode = 'demo') {
         labelMode: state.labelMode,
         activeIndex: idx,
         results: state.playResults,
+        staffZoom: state.staffZoom,
       });
       const item = currentLayout.items[idx];
       if (item) {
@@ -1222,30 +1249,161 @@ function populatePortalMascots() {
 
 function showPortalGradeStep() {
   stopPlayback();
+  stopStandaloneMetronome();
   state.screen = 'portal';
+  state.portalStep = 'grade';
   dom.studioShell.classList.add('hidden');
   dom.portalScreen.classList.remove('hidden');
   dom.portalStepGrade.classList.remove('hidden');
   dom.portalStepMode.classList.add('hidden');
+  if (dom.portalStepSongs) dom.portalStepSongs.classList.add('hidden');
+  taikoAudio.stopSongPreview();
+  taikoAudio.startBgm();
 }
 
 function showPortalModeStep(gradeId) {
+  stopPlayback();
+  stopStandaloneMetronome();
   setGrade(gradeId);
+  state.screen = 'portal';
+  state.portalStep = 'mode';
   const g = GRADES.find((x) => x.id === gradeId) || GRADES[1];
   const m = getGradeMascot(gradeId);
   dom.hubMascot.innerHTML = m.svg;
   dom.hubGradeTitle.textContent = `${g.label} 牧童笛互動室`;
   dom.hubGradeSub.textContent = `${g.subtitle} · 請選擇你想練習的部分！`;
+  dom.studioShell.classList.add('hidden');
+  dom.portalScreen.classList.remove('hidden');
   dom.portalStepGrade.classList.add('hidden');
   dom.portalStepMode.classList.remove('hidden');
+  if (dom.portalStepSongs) dom.portalStepSongs.classList.add('hidden');
+  taikoAudio.stopSongPreview();
+  taikoAudio.startBgm();
 }
 
-function enterStudio(mode) {
+const SONG_STAR_MAP = {
+  '小三入門': '★☆☆☆☆',
+  '基礎暖身': '★★☆☆☆',
+  '指法專練': '★★★☆☆',
+  '小四核心': '★★★☆☆',
+  '小四解難': '★★★★☆',
+  '小五預留': '★★★★☆',
+  '小六預留': '★★★★★',
+  '自訂': '★ 自訂',
+};
+
+function renderPortalSongSelect() {
+  if (!dom.portalSongBanners) return;
+  const gradeSongs = getSongsForCurrentGrade();
+  if (!gradeSongs.some((s) => s.id === state.selectedSongId)) {
+    state.selectedSongId = gradeSongs[0]?.id || SONGS[0].id;
+  }
+
+  dom.portalSongBanners.innerHTML = '';
+  gradeSongs.forEach((s) => {
+    const champ = getSongChampion(s.id);
+    const stars = SONG_STAR_MAP[s.difficulty] || '★★★☆☆';
+    const isActive = state.selectedSongId === s.id;
+    const champTxt = champ
+      ? `👑 ${champ.holderName} · ${champ.score.toLocaleString()} 分`
+      : '👑 最高紀錄：虛位以待';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `portal-song-banner ${isActive ? 'active' : ''}`;
+    btn.innerHTML = `
+      <div>
+        <span class="psb-title">${s.title}</span>
+        <span class="psb-sub">${s.subtitle}</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
+          <span class="taiko-stars">${stars}</span>
+          <span class="taiko-champion-line ${champ ? '' : 'empty'}">${champTxt}</span>
+        </div>
+      </div>
+      <span class="song-diff">${s.difficulty}</span>
+    `;
+    btn.addEventListener('click', () => {
+      taikoAudio.playKa();
+      state.selectedSongId = s.id;
+      renderPortalSongSelect();
+    });
+    dom.portalSongBanners.appendChild(btn);
+  });
+
+  // Update Showcase Card & play live melody preview of the selected song!
+  const activeSong = gradeSongs.find((s) => s.id === state.selectedSongId) || gradeSongs[0];
+  if (activeSong) {
+    const champ = getSongChampion(activeSong.id);
+    dom.ssDiffBadge.textContent = activeSong.difficulty || '精選樂曲';
+    dom.ssTitle.textContent = activeSong.title;
+    dom.ssSubtitle.textContent = activeSong.subtitle;
+    dom.ssStars.textContent = SONG_STAR_MAP[activeSong.difficulty] || '★★★☆☆';
+    dom.ssBpm.textContent = `${activeSong.defaultBpm || 76} BPM · ${(activeSong.timeSig || [4, 4]).join('/')} 拍`;
+    dom.ssChampion.textContent = champ
+      ? `👑 最高紀錄保持者：${champ.holderName} · ${champ.score.toLocaleString()} 分 (${champ.rank})`
+      : '👑 最高紀錄：虛位以待，快來成為第一位挑戰者！';
+    dom.ssFocusTip.textContent = activeSong.focusTip || '';
+
+    if (!taikoAudio.bgmMuted) {
+      dom.songsPreviewPill.textContent = `🎵 正在試聽：《${activeSong.title}》`;
+      dom.songsPreviewPill.classList.remove('paused');
+      taikoAudio.startSongPreview(activeSong);
+    } else {
+      dom.songsPreviewPill.textContent = '🔇 音樂已靜音';
+      dom.songsPreviewPill.classList.add('paused');
+    }
+  }
+}
+
+function showPortalSongSelectStep() {
+  stopPlayback();
+  stopStandaloneMetronome();
+  state.screen = 'portal';
+  state.portalStep = 'songs';
+  const g = GRADES.find((x) => x.id === state.grade) || GRADES[1];
+  const m = getGradeMascot(state.grade);
+  if (dom.songsMascot) dom.songsMascot.innerHTML = m.svg;
+  if (dom.songsStageTitle) dom.songsStageTitle.textContent = `🥁 ${g.label} 太鼓選歌舞台`;
+
+  dom.studioShell.classList.add('hidden');
+  dom.portalScreen.classList.remove('hidden');
+  dom.portalStepGrade.classList.add('hidden');
+  dom.portalStepMode.classList.add('hidden');
+  if (dom.portalStepSongs) dom.portalStepSongs.classList.remove('hidden');
+
+  taikoAudio.stopBgm();
+  renderPortalSongSelect();
+}
+
+function enterStudio(mode, { autoStartMode = null } = {}) {
+  // Always silence portal BGM & song preview when entering 學指法 / 考考我 / 跟著吹!
+  taikoAudio.stopBgm();
+  taikoAudio.stopSongPreview();
+
   state.screen = 'studio';
   dom.portalScreen.classList.add('hidden');
   dom.studioShell.classList.remove('hidden');
   setMode(mode);
   requestAnimationFrame(() => recorder3D.resize());
+
+  if (mode === 'play' && autoStartMode) {
+    setTimeout(() => startPlayback(autoStartMode), 180);
+  }
+}
+
+function setStaffZoom(nextZoom) {
+  state.staffZoom = Math.max(0.8, Math.min(1.25, Math.round(nextZoom * 20) / 20));
+  if (dom.staffZoomLabel) {
+    dom.staffZoomLabel.textContent = `${Math.round(state.staffZoom * 100)}%`;
+  }
+  if (state.mode === 'play' && currentLayout) {
+    renderScrollingScore(dom.scoreScrollContainer, getActiveSong(), currentLayout, {
+      labelMode: state.labelMode,
+      activeIndex: state.playNoteIndex,
+      results: state.playResults,
+      staffZoom: state.staffZoom,
+    });
+  }
 }
 
 // ---- Grade Switching (P3–P6) ----
@@ -1595,15 +1753,71 @@ function stopBlowing() {
 }
 
 // ---- Bind All UI Controls ----
+// Start Festival BGM on first user gesture while on Portal Grade/Mode screens
+const unlockPortalBgm = () => {
+  if (state.screen === 'portal' && state.portalStep !== 'songs' && !taikoAudio.bgmMuted) {
+    taikoAudio.startBgm();
+  }
+};
+window.addEventListener('pointerdown', unlockPortalBgm, { once: true });
+
+// Taiko Arcade Button SFX ONLY on Portal & non-studio modals (NEVER inside 學指法, 考考我, 跟著吹!)
+dom.portalScreen.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || btn.id === 'btn-portal-bgm') return;
+  if (btn.classList.contains('portal-song-banner')) return; // handled with Ka on banner click
+  if (btn.matches('.grade-adv-card, .mode-adv-card, .ss-big-btn, .ss-enter-btn')) {
+    taikoAudio.playDon();
+  } else {
+    taikoAudio.playKa();
+  }
+});
+
+if (dom.btnPortalBgm) {
+  dom.btnPortalBgm.addEventListener('click', () => {
+    const nextMuted = !taikoAudio.bgmMuted;
+    taikoAudio.setBgmMuted(nextMuted);
+    dom.btnPortalBgm.textContent = nextMuted ? '🔇 音樂：關' : '🎵 音樂：開';
+    dom.btnPortalBgm.classList.toggle('muted', nextMuted);
+    if (!nextMuted && state.screen === 'portal') {
+      if (state.portalStep === 'songs') {
+        renderPortalSongSelect();
+      } else {
+        taikoAudio.startBgm();
+      }
+    } else if (nextMuted && dom.songsPreviewPill) {
+      dom.songsPreviewPill.textContent = '🔇 音樂已靜音';
+      dom.songsPreviewPill.classList.add('paused');
+    }
+  });
+}
+
 dom.portalGradeCards.forEach((card) => {
   card.addEventListener('click', () => showPortalModeStep(card.dataset.portalGrade));
 });
 
 dom.portalModeCards.forEach((card) => {
-  card.addEventListener('click', () => enterStudio(card.dataset.portalMode));
+  card.addEventListener('click', () => {
+    const mode = card.dataset.portalMode;
+    // "跟著吹" goes to the Taiko Song Select Stage first (with song preview music!)
+    if (mode === 'play') {
+      showPortalSongSelectStep();
+    } else {
+      enterStudio(mode);
+    }
+  });
 });
 
 dom.btnHubBack.addEventListener('click', showPortalGradeStep);
+if (dom.btnSongsBack) dom.btnSongsBack.addEventListener('click', () => showPortalModeStep(state.grade));
+if (dom.btnSsDemo) dom.btnSsDemo.addEventListener('click', () => enterStudio('play', { autoStartMode: 'demo' }));
+if (dom.btnSsGrade) dom.btnSsGrade.addEventListener('click', () => enterStudio('play', { autoStartMode: 'grade' }));
+if (dom.btnSsEnter) dom.btnSsEnter.addEventListener('click', () => enterStudio('play'));
+if (dom.btnOpenSongSelect) dom.btnOpenSongSelect.addEventListener('click', showPortalSongSelectStep);
+
+if (dom.btnStaffZoomOut) dom.btnStaffZoomOut.addEventListener('click', () => setStaffZoom(state.staffZoom - 0.1));
+if (dom.btnStaffZoomIn) dom.btnStaffZoomIn.addEventListener('click', () => setStaffZoom(state.staffZoom + 0.1));
+
 dom.btnGoHome.addEventListener('click', showPortalGradeStep);
 dom.btnPortalLogin.addEventListener('click', openStudentModal);
 dom.btnPortalLb.addEventListener('click', openLeaderboardModal);
@@ -1629,7 +1843,12 @@ dom.lbTabs.forEach((tab) => {
 
 // Taiko Post-Song Results Screen events
 if (dom.btnTrClose) dom.btnTrClose.addEventListener('click', closeTaikoResultModal);
-if (dom.btnTrSongs) dom.btnTrSongs.addEventListener('click', closeTaikoResultModal);
+if (dom.btnTrSongs) {
+  dom.btnTrSongs.addEventListener('click', () => {
+    closeTaikoResultModal();
+    showPortalSongSelectStep();
+  });
+}
 if (dom.btnTrReplay) {
   dom.btnTrReplay.addEventListener('click', () => {
     closeTaikoResultModal();

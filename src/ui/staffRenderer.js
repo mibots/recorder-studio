@@ -44,8 +44,8 @@ function beatsToVexDuration(beats) {
  */
 export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', showLabel = true } = {}) {
   container.innerHTML = '';
-  const W = 210;
-  const H = 108;
+  const W = 144;
+  const H = 104;
 
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(W, H);
@@ -53,7 +53,7 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
   ctx.setFillStyle('#231815');
   ctx.setStrokeStyle('#4a2511');
 
-  const stave = new Stave(8, 12, W - 16);
+  const stave = new Stave(6, 12, W - 12);
   stave.setStyle({ strokeStyle: '#5c3a21', fillStyle: '#231815' });
   stave.addClef('treble');
   stave.setContext(ctx).draw();
@@ -67,14 +67,14 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
     }
     if (showLabel) {
       const ann = new Annotation(formatNoteLabel(note, labelMode))
-        .setFont('Plus Jakarta Sans', 13, 'bold')
+        .setFont('M PLUS Rounded 1c', 14, 'bold')
         .setVerticalJustification(Annotation.VerticalJustify.TOP);
       sn.addModifier(ann);
     }
 
     const voice = new Voice({ numBeats: 2, beatValue: 4 }).setStrict(false);
     voice.addTickables([sn]);
-    new Formatter().joinVoices([voice]).format([voice], W - 95);
+    new Formatter().joinVoices([voice]).format([voice], W - 74);
     voice.draw(ctx, stave);
   }
 
@@ -84,7 +84,7 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
     svg.removeAttribute('width');
     svg.removeAttribute('height');
     svg.style.width = '100%';
-    svg.style.height = 'auto';
+    svg.style.height = '100%';
     svg.classList.add('mini-staff-svg');
   }
 }
@@ -161,10 +161,11 @@ export function renderScrollingScore(container, song, layout, {
   labelMode = 'pitch',
   activeIndex = -1,
   results = [],
+  staffZoom = 1.0,
 } = {}) {
   container.innerHTML = '';
   const W = layout.totalWidth;
-  const H = 186;
+  const H = 200;
 
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(W, H);
@@ -181,7 +182,7 @@ export function renderScrollingScore(container, song, layout, {
     const isFirst = mIdx === 0;
     const isLast = mIdx === layout.measures.length - 1;
 
-    const stave = new Stave(m.x, 34, m.width);
+    const stave = new Stave(m.x, 40, m.width);
     if (isFirst) {
       stave.addClef('treble');
       if (song.keySignature === 'G') stave.addKeySignature('G');
@@ -329,7 +330,7 @@ export function renderScrollingScore(container, song, layout, {
   // Update exact note X positions in layout.items & draw subtle active highlight column
   const svg = container.querySelector('svg');
   if (svg) {
-    const targetH = 148;
+    const targetH = Math.round(154 * staffZoom);
     const scale = targetH / H;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.removeAttribute('width');

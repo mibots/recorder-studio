@@ -56,6 +56,7 @@
         </div>
       </div>
       <div class="portal-top-actions">
+        <button id="btn-portal-bgm" class="portal-chip bgm-portal-chip" type="button" title="開啟或關閉背景音樂及按鍵音效">🎵 音樂：開</button>
         <button id="btn-portal-teacher" class="portal-chip teacher-chip hidden" type="button">📊 老師數據後台</button>
         <button id="btn-portal-lb" class="portal-chip lb-portal-chip" type="button">🏆 全級排行榜</button>
         <button id="btn-portal-login" class="portal-chip login-portal-chip" type="button">👤 登入戶口</button>
@@ -150,9 +151,46 @@
           <span class="mode-ribbon">演奏遊戲</span>
           <span class="mode-emoji">🥁</span>
           <h3>跟著吹</h3>
-          <p>五線譜與太鼓實時遊戲同步顯示！自由選擇「示範吹奏」或「自己吹奏評分」累積經驗值升級！</p>
-          <span class="mode-go">開始跟著吹 ▶</span>
+          <p>像太鼓之達人一樣先試聽並選擇樂曲！五線譜與太鼓實時遊戲同步顯示，即時評分升級！</p>
+          <span class="mode-go">進入選歌舞台 ▶</span>
         </button>
+      </div>
+    </section>
+
+    <!-- STEP 3: TAIKO NO TATSUJIN SONG SELECT STAGE (跟著吹先選歌並試聽音樂!) -->
+    <section id="portal-step-songs" class="portal-stage hidden">
+      <div class="hub-top-row">
+        <button id="btn-songs-back" class="portal-back-btn" type="button">◀ 返回選擇模式</button>
+        <div class="hub-greeting">
+          <span id="songs-mascot" class="hub-mascot"></span>
+          <div>
+            <h2 id="songs-stage-title">🥁 小四 P4 太鼓選歌舞台</h2>
+            <p id="songs-stage-sub">點選下方任何樂曲即可即時試聽旋律，選好後即可開始演奏！</p>
+          </div>
+        </div>
+        <span id="songs-preview-pill" class="songs-preview-pill">🎵 正在試聽旋律…</span>
+      </div>
+
+      <div class="taiko-songselect-grid">
+        <div id="portal-song-banners" class="portal-song-banners"></div>
+
+        <div class="song-showcase-card">
+          <span id="ss-diff-badge" class="ss-diff-badge">小四核心</span>
+          <h3 id="ss-title">Amazing Grace</h3>
+          <p id="ss-subtitle" class="ss-subtitle">小四教材主曲 · G 大調 3/4</p>
+          <div class="ss-meta-row">
+            <span id="ss-stars" class="taiko-stars">★★★☆☆</span>
+            <span id="ss-bpm" class="ss-bpm">76 BPM · 3/4</span>
+          </div>
+          <div id="ss-champion" class="ss-champion-box">👑 最高紀錄：虛位以待</div>
+          <p id="ss-focus-tip" class="ss-focus-tip"></p>
+
+          <div class="ss-launch-actions">
+            <button id="btn-ss-demo" class="demo-btn ss-big-btn" type="button">🎧 示範吹奏</button>
+            <button id="btn-ss-grade" class="grade-play-btn ss-big-btn" type="button">🎤 自己吹奏評分</button>
+          </div>
+          <button id="btn-ss-enter" class="secondary-btn full ss-enter-btn" type="button">🥁 進入演奏畫面（先看樂譜與指法）</button>
+        </div>
       </div>
     </section>
   </div>
@@ -308,6 +346,11 @@
             <span class="dual-mode-badge">🎼 五線譜 ＋ 🥁 太鼓演奏</span>
             <span id="score-active-title" class="score-title">Amazing Grace</span>
             <span id="score-live-tip" class="score-live-tip">留意領袖點笛數拍，準備吸氣後吹奏</span>
+            <div class="staff-zoom-group" role="group" aria-label="五線譜縮放">
+              <button id="btn-staff-zoom-out" class="staff-zoom-btn" type="button" title="縮小五線譜">－</button>
+              <span id="staff-zoom-label" class="staff-zoom-label">100%</span>
+              <button id="btn-staff-zoom-in" class="staff-zoom-btn" type="button" title="放大五線譜">＋</button>
+            </div>
             <span id="score-progress-badge" class="score-progress">0 / 0 音</span>
           </div>
           <div id="score-scroll-container" class="score-scroll-container dual-staff-box"></div>
@@ -443,7 +486,7 @@
         <div class="section-block">
           <div class="section-head">
             <h2>🥁 樂曲選擇</h2>
-            <span class="section-hint">點選曲目橫幅即可演奏</span>
+            <button id="btn-open-song-select" class="mini-taiko-link" type="button">🎵 選歌舞台</button>
           </div>
           <div id="song-list" class="song-list"></div>
         </div>

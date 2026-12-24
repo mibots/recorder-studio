@@ -60,11 +60,15 @@ function makeHandOrientation(side) {
  * Applies sequential rotations `[a0, a1, a2]` around `axis` (in Armature local space)
  * at each joint's pivot, updating both `position` and `quaternion` of all downstream bones!
  */
-function applyFlatChainFK(chain, angles, axis) {
+function applyFlatChainFK(chain, angles, axis, baseOffset = null) {
   if (!chain || !chain.length || !chain[0]) return;
 
   // Start from saved rest positions & quaternions
-  const curPos = chain.map((b) => b.userData.restPos.clone());
+  const curPos = chain.map((b) => {
+    const p = b.userData.restPos.clone();
+    if (baseOffset) p.add(baseOffset);
+    return p;
+  });
   const curQuat = chain.map((b) => b.userData.restQuat.clone());
   const dq = new THREE.Quaternion();
   const offset = new THREE.Vector3();
@@ -219,16 +223,23 @@ export class RiggedHumanHands {
       const isHalf = Math.abs((targetHoles[i] ?? 0) - 0.5) < 0.1;
 
       if (c.isThumb) {
-        // Left thumb reaches cleanly underneath the barrel onto back hole 0:
-        //   val = 1 (closed): rests against underside hole 0
-        //   val = 0 (open):   pulls clearly downward/back away from hole 0
-        //   val = 0.5 (half): bends tip slightly to show pinched half-hole
+        // Left thumb reaches cleanly underneath the barrel onto back hole 0 (x=0, y=-0.33, z=1.65):
+        //   In Left Armature local space: +X = world -Y (down under barrel), -Y = world +X (inward to center), -Z = world +Z (toward hole 0)
+        //   val = 1 (closed): presses squarely onto underside hole 0
+        //   val = 0.5 (half): pulls slightly back & bends tip to expose half of hole 0
+        //   val = 0 (open):   drops clearly downward & outward away from hole 0
         const openAmt = 1 - val;
-        const pinch = isHalf ? 0.34 : 0;
+        const pinch = isHalf ? 0.38 : 0;
+        const thumbOffset = new THREE.Vector3(
+          0.025 + openAmt * 0.010,           // +X local = down below barrel (y ≈ -0.34)
+          -0.018 + openAmt * 0.014 + (isHalf ? 0.005 : 0), // -Y local = inward to x ≈ 0
+          -0.009 + (isHalf ? 0.004 : 0)      // -Z local = toward z = 1.65 (hole 0)
+        );
         applyFlatChainFK(
           c.bones,
-          [0.82 - openAmt * 0.55, 0.12 - openAmt * 0.30 + pinch * 0.45, pinch],
-          zAxis
+          [0.72 - openAmt * 0.55, 0.16 - openAmt * 0.30 + pinch * 0.5, pinch],
+          zAxis,
+          thumbOffset
         );
       } else {
         // In Armature space:
