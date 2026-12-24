@@ -346,7 +346,7 @@ function renderLearnHero() {
     dom.learnNoteTitle.textContent = '？';
     dom.learnNoteSub.textContent = '未對應標準指法';
     dom.learnBreath.textContent = '--';
-    dom.learnTipBox.textContent = '試下調整左／右手按孔，或者點上方音符格查看標準指法！';
+    dom.learnTipBox.textContent = '請嘗試調整左／右手按孔，或者點上方音符格查看標準指法！';
   }
 }
 
@@ -400,7 +400,7 @@ function handleToggleHole(holeIndex) {
       dom.learnNoteBadge.textContent = '自訂按指';
       dom.learnNoteTitle.textContent = '？';
       dom.learnNoteSub.textContent = '未對應標準高音笛指法';
-      dom.learnTipBox.textContent = '呢組按指未對應常用標準音，可以參考上方音符格再微調。';
+      dom.learnTipBox.textContent = '此組按指未對應常用標準音，可以參考上方音符格再微調。';
     }
   } else if (state.mode === 'quiz' && matched && state.isBlowing) {
     synth.startNote(matched.freq, { legato: true });
@@ -438,7 +438,7 @@ function renderQuizPrompt() {
   dom.quizTargetName.textContent = formatNoteLabel(note, state.labelMode);
   dom.quizTargetSub.textContent = `${note.fullLabel} · ${note.solfege}`;
   dom.quizFeedback.className = 'quiz-feedback';
-  dom.quizFeedback.textContent = '按出正確指法再撳「檢查指法」，或者開啟麥克風直接吹出呢粒音！';
+  dom.quizFeedback.textContent = '請按出正確指法後點擊「檢查指法」，或者開啟麥克風直接吹奏此音！';
 }
 
 function checkQuizFingering() {
@@ -457,7 +457,7 @@ function checkQuizFingering() {
     state.quizStreak = 0;
     dom.quizStreak.textContent = '0';
     dom.quizFeedback.className = 'quiz-feedback wrong';
-    dom.quizFeedback.textContent = `仲差少少！留意背面 0 號拇指（${expected[0] === 0.5 ? '半孔' : expected[0] ? '按實' : '放開'}）同各手指位置，或者撳「顯示提示」。`;
+    dom.quizFeedback.textContent = `尚欠一點！請留意背面 0 號拇指（${expected[0] === 0.5 ? '半孔' : expected[0] ? '按實' : '放開'}）及各手指位置，或點擊「顯示提示」。`;
   }
 }
 
@@ -476,7 +476,7 @@ function markQuizCorrect(reason) {
   renderFingerButtons(dom.quizLeftBtns, dom.quizRightBtns);
 
   dom.quizFeedback.className = 'quiz-feedback correct';
-  dom.quizFeedback.textContent = `✓ ${reason} 正係 ${target.fullLabel} (${target.name})！`;
+  dom.quizFeedback.textContent = `✓ ${reason} 正是 ${target.fullLabel} (${target.name})！`;
   synth.playPreview(target.freq, 0.5);
 }
 
@@ -654,7 +654,7 @@ async function startPlayback(sessionMode = 'demo') {
       .map((st, idx) => `<span class="countin-pill ${st.breath ? 'breath' : ''}" id="ci-pill-${idx}">${st.label}</span>`)
       .join('');
     dom.countinCaption.textContent = isGradeMode
-      ? '🎤 預備自己吹奏評分！跟住點笛數拍，吸氣後開始～'
+      ? '🎤 準備開始自己吹奏評分！請跟隨點笛數拍，吸氣後開始～'
       : '🎧 示範吹奏即將開始，留意 3D 第一視角手指轉換！';
 
     steps.forEach((st, idx) => {
@@ -666,7 +666,7 @@ async function startPlayback(sessionMode = 'demo') {
         });
         if (st.breath) {
           synth.playBreathCue();
-          dom.countinCaption.textContent = '吸氣！準備下一拍一齊吹奏～';
+          dom.countinCaption.textContent = '吸氣！準備下一拍一同吹奏～';
         } else {
           synth.playTap(st.accent);
         }
@@ -797,11 +797,11 @@ function finishPlayback() {
     dom.sumCombo.textContent = String(taikoLane.maxCombo);
 
     if (rank === 'S' || rank === 'A') {
-      dom.sumComment.textContent = '🌟 太叻喇！音準同節拍都非常出色，你已經係小小牧童笛達人！';
+      dom.sumComment.textContent = '🌟 表現非常出色！音準與節拍均十分穩定，你已是小小牧童笛達人！';
     } else if (rank === 'B') {
-      dom.sumComment.textContent = '👏 唔錯喎！留意五線譜／太鼓上面 ↑（偏高）或 ↓（偏低）嘅音，再試一次拎 S 級！';
+      dom.sumComment.textContent = '👏 表現不錯！請留意五線譜及太鼓軌道上方標示的 ↑（偏高）或 ↓（偏低）音符，再嘗試一次爭取 S 級！';
     } else {
-      dom.sumComment.textContent = '💪 繼續加油！先撳「🎧 示範吹奏」並較慢去 0.6x 或 0.8x 熟習指法，好快就會大幅進步！';
+      dom.sumComment.textContent = '💪 繼續加油！建議先點擊「🎧 示範吹奏」並將速度調慢至 0.6x 或 0.8x 熟習指法，很快便會大幅進步！';
     }
     dom.playSummary.classList.remove('hidden');
 
@@ -832,7 +832,7 @@ function finishPlayback() {
       }
     } else {
       dom.sumXpBanner.classList.remove('hidden');
-      dom.sumXpBanner.textContent = '💡 按頂部「👤 登入 / 紀錄」用學校戶口登入，即可儲 EXP 升級並登上全級排行榜！';
+      dom.sumXpBanner.textContent = '💡 按頂部「👤 登入 / 紀錄」用學校戶口登入，即可累積 EXP 升級並登上全級排行榜！';
     }
   }
 }
@@ -999,7 +999,7 @@ function micAnalysisLoop() {
   if (state.mode === 'quiz' && !state.quizAnswered && status === 'ok') {
     quizMicHoldFrames += 1;
     if (quizMicHoldFrames >= 10) {
-      markQuizCorrect('麥克風偵測到你吹得好準！');
+      markQuizCorrect('麥克風偵測到你的音準十分準確！');
       quizMicHoldFrames = 0;
     }
   } else {
@@ -1030,7 +1030,7 @@ function showPortalModeStep(gradeId) {
   const m = getGradeMascot(gradeId);
   dom.hubMascot.innerHTML = m.svg;
   dom.hubGradeTitle.textContent = `${g.label} 牧童笛互動室`;
-  dom.hubGradeSub.textContent = `${g.subtitle} · 揀選你想練習嘅部分！`;
+  dom.hubGradeSub.textContent = `${g.subtitle} · 請選擇你想練習的部分！`;
   dom.portalStepGrade.classList.add('hidden');
   dom.portalStepMode.classList.remove('hidden');
 }
@@ -1095,6 +1095,12 @@ function refreshStudentProfileUI() {
 
 function populateRosterDropdown(gradeId) {
   const list = getRosterForGrade(gradeId);
+  if (!list.length) {
+    dom.stuRosterSelect.innerHTML = '<option value="">（學校尚未匯入本年級學生名單）</option>';
+    dom.btnStuLoginSubmit.disabled = true;
+    return;
+  }
+  dom.btnStuLoginSubmit.disabled = false;
   dom.stuRosterSelect.innerHTML = list
     .map((s) => `<option value="${s.id}">${s.id} · ${s.className} ${s.name}</option>`)
     .join('');
@@ -1102,8 +1108,6 @@ function populateRosterDropdown(gradeId) {
 
 function setLoginRoleTab(role) {
   const isStu = role === 'student';
-  dom.btnRoleStudent.classList.toggle('active', isStu);
-  dom.btnRoleTeacher.classList.toggle('active', !isStu);
   dom.loginStudentPane.classList.toggle('hidden', !isStu);
   dom.loginTeacherPane.classList.toggle('hidden', isStu);
 }
@@ -1130,10 +1134,10 @@ function openStudentModal() {
     dom.histName.textContent = `${stu.className} ${stu.name}  ${lv.badge} Lv.${lv.level} ${lv.title}`;
     dom.histGradeBadge.textContent = `${g.label} · 總分 ${stu.totalScore || 0} · 完成 ${records.length} 次評分`;
     dom.histXpFill.style.width = `${lv.pct}%`;
-    dom.histXpText.textContent = lv.xpToNext > 0 ? `${lv.xp} EXP (差 ${lv.xpToNext} 升級)` : `${lv.xp} EXP (滿級!)`;
+    dom.histXpText.textContent = lv.xpToNext > 0 ? `${lv.xp} EXP（尚差 ${lv.xpToNext} 升級）` : `${lv.xp} EXP（滿級）`;
 
     if (!records.length) {
-      dom.histRecordsList.innerHTML = '<p class="modal-note">仲未有吹笛評分紀錄！去「跟著吹」按 <strong>🎤 自己吹奏評分</strong>，吹完就會自動獲得 EXP 升級並登上全級排行榜！</p>';
+      dom.histRecordsList.innerHTML = '<p class="modal-note">尚未有吹笛評分紀錄。請前往「跟著吹」點選 <strong>🎤 自己吹奏評分</strong>，完成後即會自動獲得經驗值（EXP）升級並登上全級排行榜。</p>';
     } else {
       dom.histRecordsList.innerHTML = records.map((r) => `
         <div class="hist-row">
@@ -1166,7 +1170,7 @@ function renderLeaderboardForGrade(gradeId) {
 
   if (!entries.length) {
     dom.lbPodium.innerHTML = '';
-    dom.lbList.innerHTML = '<p class="modal-note" style="text-align:center;">🏆 本級暫時未有真實吹奏評分紀錄！<br/>同學用學校戶口登入並完成「🎤 自己吹奏評分」後，就會即時登上全級排行榜！</p>';
+    dom.lbList.innerHTML = '<p class="modal-note" style="text-align:center;">🏆 本年級暫時未有真實吹奏評分紀錄。<br/>同學以學校戶口登入並完成「🎤 自己吹奏評分」後，成績將即時顯示於全級排行榜。</p>';
     return;
   }
 
@@ -1183,7 +1187,7 @@ function renderLeaderboardForGrade(gradeId) {
       <div class="podium-item rank-${rankNum}">
         <span class="podium-medal">${medals[rankNum - 1]}</span>
         <div>${m.svg}</div>
-        <span class="podium-name">${entry.name}${entry.isMe ? ' (我)' : ''}</span>
+        <span class="podium-name">${entry.name}${entry.isMe ? '（我）' : ''}</span>
         <span class="podium-lv">${lv.badge} Lv.${lv.level} ${lv.title}</span>
         <span class="podium-score">${entry.totalScore.toLocaleString()} 分</span>
       </div>
@@ -1196,7 +1200,7 @@ function renderLeaderboardForGrade(gradeId) {
       <div class="lb-row ${entry.isMe ? 'is-me' : ''}">
         <span class="lb-num">${idx + 1}</span>
         <div style="flex:1;">
-          <strong>${entry.name}${entry.isMe ? ' (你)' : ''}</strong>
+          <strong>${entry.name}${entry.isMe ? '（你）' : ''}</strong>
           <span style="color:#64748b; font-size:11px; margin-left:6px;">${lv.badge} Lv.${lv.level} ${lv.title} · ${entry.xp} EXP</span>
         </div>
         <span class="hist-rank">${entry.bestRank}</span>
@@ -1232,7 +1236,7 @@ function renderTeacherDashboard(gradeFilter = 'all') {
   `;
 
   if (!data.difficultNotes.length) {
-    dom.tdNotesList.innerHTML = '<p class="modal-note">暫未收集到學生吹奏音準數據。當學生登入完成「自己吹奏評分」後，系統會自動分析邊粒音最難吹！</p>';
+    dom.tdNotesList.innerHTML = '<p class="modal-note">暫未收集到學生吹奏音準數據。當學生登入並完成「自己吹奏評分」後，系統將自動分析學生較困難的音符。</p>';
   } else {
     dom.tdNotesList.innerHTML = data.difficultNotes.slice(0, 6).map((n) => {
       const cls = n.accPct >= 80 ? 'good' : (n.accPct >= 55 ? 'mid' : '');
@@ -1240,7 +1244,7 @@ function renderTeacherDashboard(gradeFilter = 'all') {
         <div class="td-bar-item">
           <div class="td-bar-head">
             <span>${n.fullLabel} (${n.noteName}) · <em style="color:#64748b; font-style:normal;">${n.issue}</em></span>
-            <span>${n.accPct}% (${n.attempts}次)</span>
+            <span>${n.accPct}%（${n.attempts}次）</span>
           </div>
           <div class="td-bar-track"><div class="td-bar-fill ${cls}" style="width:${n.accPct}%"></div></div>
         </div>
@@ -1256,7 +1260,7 @@ function renderTeacherDashboard(gradeFilter = 'all') {
       return `
         <div class="td-bar-item">
           <div class="td-bar-head">
-            <span>${s.title} (${s.attempts}次)</span>
+            <span>${s.title}（${s.attempts}次）</span>
             <span>音準 ${s.avgPitch}% · 均分 ${s.avgScore}</span>
           </div>
           <div class="td-bar-track"><div class="td-bar-fill ${cls}" style="width:${s.avgPitch}%"></div></div>
@@ -1265,18 +1269,22 @@ function renderTeacherDashboard(gradeFilter = 'all') {
     }).join('');
   }
 
-  dom.tdStudentTbody.innerHTML = data.studentRows.map((r) => `
-    <tr>
-      <td><code>${r.id}</code></td>
-      <td><strong>${r.className} ${r.name}</strong></td>
-      <td>Lv.${r.level} ${r.title}</td>
-      <td>${r.sessions}</td>
-      <td>${r.avgPitch !== null ? `${r.avgPitch}%` : '--'}</td>
-      <td><strong>${r.totalScore.toLocaleString()}</strong></td>
-      <td style="color:#e11d48; font-weight:700;">${r.weakestNote}</td>
-      <td>${r.latestDate}</td>
-    </tr>
-  `).join('');
+  if (!data.studentRows.length) {
+    dom.tdStudentTbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:16px;">尚未匯入學生名單（待老師提供各級正式學生名單後統一匯入）。</td></tr>';
+  } else {
+    dom.tdStudentTbody.innerHTML = data.studentRows.map((r) => `
+      <tr>
+        <td><code>${r.id}</code></td>
+        <td><strong>${r.className} ${r.name}</strong></td>
+        <td>Lv.${r.level} ${r.title}</td>
+        <td>${r.sessions}</td>
+        <td>${r.avgPitch !== null ? `${r.avgPitch}%` : '--'}</td>
+        <td><strong>${r.totalScore.toLocaleString()}</strong></td>
+        <td style="color:#e11d48; font-weight:700;">${r.weakestNote}</td>
+        <td>${r.latestDate}</td>
+      </tr>
+    `).join('');
+  }
 }
 
 function openTeacherDashboard() {
@@ -1423,7 +1431,7 @@ dom.btnStuLoginSubmit.addEventListener('click', () => {
   const stuId = dom.stuRosterSelect.value;
   const stu = loginStudentFromRoster(stuId);
   if (!stu) {
-    alert('請選擇學校名單內嘅學生戶口！');
+    alert('請選擇學校名單內的學生戶口。');
     return;
   }
   setGrade(stu.grade);

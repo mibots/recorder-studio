@@ -36,7 +36,7 @@ export const SONGS = [
     defaultBpm: 72,
     countInMode: 'standard-4-4',
     difficulty: '小三入門',
-    focusTip: '左手輕輕蓋實 0–3 孔，氣息平穩輕唸 "du"！之後加入小三課本歌曲即可喺呢度練習。',
+    focusTip: '左手輕輕蓋實 0–3 孔，氣息平穩輕唸 "du"！之後加入小三課本歌曲即可在此練習。',
     notes: [
       { note: 'B4', beats: 1, tongue: 'du' },
       { note: 'A4', beats: 1, tongue: 'du' },
@@ -64,7 +64,7 @@ export const SONGS = [
     defaultBpm: 76,
     countInMode: 'pickup-3-4',
     difficulty: '小四核心',
-    focusTip: '留意領袖「點笛 4 下＋吸氣」後一齊開始；帶圓滑線（B–G、B–D\'、G–E）只在第一個音運舌 "du"，遇到 V 記號記得換氣。',
+    focusTip: '留意領袖「點笛 4 下＋吸氣」後一同開始；帶圓滑線（B–G、B–D\'、G–E）只在第一個音運舌 "du"，遇到 V 記號記得換氣。',
     notes: [
       // Line 1: D | G(2) B-G(0.5+0.5) | B(2) A(1) | G(2) E(1) | D(2) [V]
       { note: 'D4', beats: 1, tongue: 'du', tip: '低音 D：氣息輕柔' },
@@ -75,7 +75,7 @@ export const SONGS = [
       { note: 'A4', beats: 1, tongue: 'du' },
       { note: 'G4', beats: 2, tongue: 'du' },
       { note: 'E4', beats: 1, tongue: 'du', tip: '低音 E：右手按 4–5 孔' },
-      { note: 'D4', beats: 2, tongue: 'du', breathAfter: true, tip: '吹完後喺 V 處吸氣' },
+      { note: 'D4', beats: 2, tongue: 'du', breathAfter: true, tip: '吹奏完畢後於 V 記號處吸氣' },
 
       // Line 2: D | G(2) B-G(0.5+0.5) | B(2) A(1) | D'(5 tied 3+2) [V]
       { note: 'D4', beats: 1, tongue: 'du' },
@@ -135,7 +135,7 @@ export const SONGS = [
       { note: 'G4', beats: 1, tongue: 'du' },
       { note: 'E4', beats: 0.5, slurStart: true, tongue: 'du', tip: '【圓滑線】只在 E 音運舌，連貫到 D' },
       { note: 'D4', beats: 0.5, slurEnd: true, tongue: '-' },
-      { note: 'D4', beats: 2, tongue: 'du', breathAfter: true, tip: '低音 D 氣息要輕，之後喺 V 處吸氣' },
+      { note: 'D4', beats: 2, tongue: 'du', breathAfter: true, tip: '低音 D 氣息要輕，之後於 V 記號處吸氣' },
 
       // Section 2
       { note: 'B4', beats: 0.5, tongue: 'du' },
@@ -160,12 +160,12 @@ export const SONGS = [
       { note: 'A4', beats: 1, tongue: 'du' },
       { note: 'G4', beats: 1, tongue: 'du' },
       { note: 'E4', beats: 1, tongue: 'du' },
-      { note: 'G4', beats: 2, tongue: 'du', breathAfter: true, tip: '【長句】喺 V 處深呼吸預備最後樂句' },
+      { note: 'G4', beats: 2, tongue: 'du', breathAfter: true, tip: '【長句】於 V 記號處深呼吸預備最後樂句' },
 
       // Section 4
       { note: 'G4', beats: 0.5, tongue: 'du' },
       { note: 'E4', beats: 0.5, tongue: 'du' },
-      { note: 'D4', beats: 2, tongue: 'du', tip: '【低音 D】氣息要較輕，唔好吹爆音' },
+      { note: 'D4', beats: 2, tongue: 'du', tip: '【低音 D】氣息要較輕，切勿吹奏過度用力' },
       { note: 'B4', beats: 1, tongue: 'du' },
       { note: 'A4', beats: 1.5, tongue: 'du' },
       { note: 'B4', beats: 0.5, tongue: 'du' },
@@ -184,7 +184,7 @@ export const SONGS = [
     defaultBpm: 72,
     countInMode: 'pickup-3-4',
     difficulty: '基礎暖身',
-    focusTip: '第一段 (a) 每個音輕唸 "du" 運舌；第二段 (b) 加上圓滑線，G–E 之間只喺第一個 G 音運舌，感受連貫圓滑嘅分別！',
+    focusTip: '第一段 (a) 每個音輕唸 "du" 運舌；第二段 (b) 加上圓滑線，G–E 之間只在第一個 G 音運舌，體會連貫圓滑的效果差異！',
     notes: [
       { note: 'D4', beats: 1, tongue: 'du', tip: '練習 a：每個音清楚輕唸 "du"' },
       { note: 'E4', beats: 1, tongue: 'du' },
@@ -195,8 +195,8 @@ export const SONGS = [
       { note: 'D4', beats: 1, tongue: 'du', tip: '練習 b：留意後面 G–E 有圓滑線！' },
       { note: 'E4', beats: 1, tongue: 'du' },
       { note: 'G4', beats: 0.5, tongue: 'du' },
-      { note: 'G4', beats: 0.5, slurStart: true, tongue: 'du', tip: '圓滑線開始：輕唸 "du" 唔好斷氣' },
-      { note: 'E4', beats: 1, slurEnd: true, tongue: '-', tip: '直接按指轉去 E，唔再運舌' },
+      { note: 'G4', beats: 0.5, slurStart: true, tongue: 'du', tip: '圓滑線開始：輕唸 "du" 切勿中斷氣息' },
+      { note: 'E4', beats: 1, slurEnd: true, tongue: '-', tip: '直接按指轉去 E，無須再次運舌' },
       { note: 'D4', beats: 2, tongue: 'du', tip: '低音 D 穩定收尾' },
     ],
   },
@@ -239,7 +239,7 @@ export const SONGS = [
     defaultBpm: 76,
     countInMode: 'standard-4-4',
     difficulty: '小五預留',
-    focusTip: '預留比小五同學練習 F♯、B♭ 及高音 F\'，之後加入課本與疊書樂譜即可直接演奏！',
+    focusTip: '預留予小五同學練習 F♯、B♭ 及高音 F\'，之後加入課本與疊書樂譜即可直接演奏！',
     notes: [
       { note: 'G4', beats: 1, tongue: 'du' },
       { note: 'F#4', beats: 1, tongue: 'du', tip: '升 F：左手 0–3 孔，右手按 5–6 孔' },
@@ -263,7 +263,7 @@ export const SONGS = [
     defaultBpm: 80,
     countInMode: 'standard-4-4',
     difficulty: '小六預留',
-    focusTip: '預留比小六同學練習全音域及高音 G\'、A\'，之後加入小六課本與合奏譜！',
+    focusTip: '預留予小六同學練習全音域及高音 G\'、A\'，之後加入小六課本與合奏譜！',
     notes: [
       { note: 'C4', beats: 1, tongue: 'du', tip: '低音 C 全按 0–7 孔' },
       { note: 'D4', beats: 1, tongue: 'du' },
