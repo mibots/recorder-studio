@@ -1809,7 +1809,23 @@ dom.portalModeCards.forEach((card) => {
 });
 
 dom.btnHubBack.addEventListener('click', showPortalGradeStep);
+const btnHubHome = document.getElementById('btn-hub-home');
+if (btnHubHome) btnHubHome.addEventListener('click', showPortalGradeStep);
+
+const btnSongsHome = document.getElementById('btn-songs-home');
+if (btnSongsHome) btnSongsHome.addEventListener('click', showPortalGradeStep);
 if (dom.btnSongsBack) dom.btnSongsBack.addEventListener('click', () => showPortalModeStep(state.grade));
+
+const btnStudioBack = document.getElementById('btn-studio-back');
+if (btnStudioBack) {
+  btnStudioBack.addEventListener('click', () => {
+    if (state.mode === 'play') {
+      showPortalSongSelectStep();
+    } else {
+      showPortalModeStep(state.grade);
+    }
+  });
+}
 if (dom.btnSsDemo) dom.btnSsDemo.addEventListener('click', () => enterStudio('play', { autoStartMode: 'demo' }));
 if (dom.btnSsGrade) dom.btnSsGrade.addEventListener('click', () => enterStudio('play', { autoStartMode: 'grade' }));
 if (dom.btnSsEnter) dom.btnSsEnter.addEventListener('click', () => enterStudio('play'));

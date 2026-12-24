@@ -193,10 +193,42 @@ export class RiggedHumanHands {
           'thumb-tip',
         ]);
 
+        this.leftWrapper = left.wrapper;
+        this.leftThumbAnchorOffset = new THREE.Vector3();
+
         // Static relaxed postures for unused left pinky & right support thumb (kept clear of barrel)
         const zAxis = new THREE.Vector3(0, 0, 1);
         applyFlatChainFK(this.leftPinkyChain, [-0.15, 0.25, 0.15], zAxis);
         applyFlatChainFK(this.rightThumbChain, [-0.85, -0.35, -0.15], zAxis);
+
+        // Auto-calibrate left thumb so its pad lands DEAD-CENTER on underside back hole 0 (0, -0.35, 1.65)!
+        const thumbChain = this.chains[0]?.bones;
+        if (thumbChain && thumbChain.length >= 4) {
+          applyFlatChainFK(thumbChain, [0.55, 0.22, 0.10], zAxis);
+          left.wrapper.updateMatrixWorld(true);
+          const tipLocal = thumbChain[3].position.clone();
+          const tipInRecorder = tipLocal.clone().applyMatrix4(left.wrapper.matrix);
+          const targetHole0 = new THREE.Vector3(0.0, -0.35, 1.65);
+          const deltaRecorder = targetHole0.sub(tipInRecorder);
+          const invMat = left.wrapper.matrix.clone().invert();
+          const zeroInLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(invMat);
+          const deltaInLocal = deltaRecorder.clone().applyMatrix4(invMat).sub(zeroInLocal);
+          this.leftThumbAnchorOffset.copy(deltaInLocal);
+        }
+
+        // Auto-calibrate right support thumb cleanly UNDERNEATH the recorder barrel between holes 4 & 5 (0, -0.34, -1.22)!
+        if (this.rightThumbChain && this.rightThumbChain.length >= 4) {
+          applyFlatChainFK(this.rightThumbChain, [-0.55, -0.22, -0.10], zAxis);
+          right.wrapper.updateMatrixWorld(true);
+          const rTipLocal = this.rightThumbChain[3].position.clone();
+          const rTipInRecorder = rTipLocal.clone().applyMatrix4(right.wrapper.matrix);
+          const targetSupport = new THREE.Vector3(0.0, -0.34, -1.22);
+          const rDeltaRecorder = targetSupport.sub(rTipInRecorder);
+          const rInvMat = right.wrapper.matrix.clone().invert();
+          const rZeroInLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(rInvMat);
+          const rDeltaInLocal = rDeltaRecorder.clone().applyMatrix4(rInvMat).sub(rZeroInLocal);
+          applyFlatChainFK(this.rightThumbChain, [-0.55, -0.22, -0.10], zAxis, rDeltaInLocal);
+        }
 
         this.ready = true;
       })
@@ -223,21 +255,23 @@ export class RiggedHumanHands {
       const isHalf = Math.abs((targetHoles[i] ?? 0) - 0.5) < 0.1;
 
       if (c.isThumb) {
-        // Left thumb reaches cleanly underneath the barrel onto back hole 0 (x=0, y=-0.33, z=1.65):
-        //   In Left Armature local space: +X = world -Y (down under barrel), -Y = world +X (inward to center), -Z = world +Z (toward hole 0)
-        //   val = 1 (closed): presses squarely onto underside hole 0
-        //   val = 0.5 (half): pulls slightly back & bends tip to expose half of hole 0
-        //   val = 0 (open):   drops clearly downward & outward away from hole 0
+        // Left thumb auto-calibrated directly onto underside back hole 0 (0, -0.35, 1.65):
+        //   In Left Armature local space: +X = world -Y (away downward), +Y = world -X (outward left), +Z = world -Z (toward foot)
+        //   val = 1 (closed):   lands dead-center covering back hole 0!
+        //   val = 0.5 (half):   slides slightly outward/downward to expose half of hole 0!
+        //   val = 0 (open):     lifts clearly away downward & outward so hole 0 is 100% open!
         const openAmt = 1 - val;
-        const pinch = isHalf ? 0.38 : 0;
-        const thumbOffset = new THREE.Vector3(
-          0.025 + openAmt * 0.010,           // +X local = down below barrel (y ≈ -0.34)
-          -0.018 + openAmt * 0.014 + (isHalf ? 0.005 : 0), // -Y local = inward to x ≈ 0
-          -0.009 + (isHalf ? 0.004 : 0)      // -Z local = toward z = 1.65 (hole 0)
+        const pinch = isHalf ? 0.32 : 0;
+        const thumbOffset = this.leftThumbAnchorOffset.clone().add(
+          new THREE.Vector3(
+            openAmt * 0.014,                         // +X local = drop away downward from barrel
+            openAmt * 0.012 + (isHalf ? 0.0045 : 0), // +Y local = slide outward left to reveal half/full hole
+            isHalf ? 0.003 : 0
+          )
         );
         applyFlatChainFK(
           c.bones,
-          [0.72 - openAmt * 0.55, 0.16 - openAmt * 0.30 + pinch * 0.5, pinch],
+          [0.55 - openAmt * 0.45, 0.22 - openAmt * 0.22 + pinch * 0.4, 0.10 + pinch],
           zAxis,
           thumbOffset
         );

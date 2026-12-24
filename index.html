@@ -120,7 +120,10 @@
     <!-- STEP 2: PICK ONE OF THE 3 SECTIONS (Taiko Arcade Mode Select) -->
     <section id="portal-step-mode" class="portal-stage hidden">
       <div class="hub-top-row">
-        <button id="btn-hub-back" class="portal-back-btn" type="button">◀ 返回選擇年級</button>
+        <div class="nav-btn-pair">
+          <button id="btn-hub-home" class="portal-home-btn" type="button">🏠 主頁</button>
+          <button id="btn-hub-back" class="portal-back-btn" type="button">◀ 返回</button>
+        </div>
         <div class="hub-greeting">
           <span id="hub-mascot" class="hub-mascot"></span>
           <div>
@@ -160,7 +163,10 @@
     <!-- STEP 3: TAIKO NO TATSUJIN SONG SELECT STAGE (跟著吹先選歌並試聽音樂!) -->
     <section id="portal-step-songs" class="portal-stage hidden">
       <div class="hub-top-row">
-        <button id="btn-songs-back" class="portal-back-btn" type="button">◀ 返回選擇模式</button>
+        <div class="nav-btn-pair">
+          <button id="btn-songs-home" class="portal-home-btn" type="button">🏠 主頁</button>
+          <button id="btn-songs-back" class="portal-back-btn" type="button">◀ 返回</button>
+        </div>
         <div class="hub-greeting">
           <span id="songs-mascot" class="hub-mascot"></span>
           <div>
@@ -203,7 +209,8 @@
     <main class="stage-pane">
       <header class="stage-topbar">
         <div class="brand">
-          <button id="btn-go-home" class="home-icon-btn" type="button" title="返回年級／主頁">🏠</button>
+          <button id="btn-go-home" class="home-nav-btn" type="button" title="返回年級選擇主頁">🏠 主頁</button>
+          <button id="btn-studio-back" class="back-nav-btn" type="button" title="返回上一頁">◀ 返回</button>
           <span class="mascot-avatar-sm" id="brand-mascot" aria-hidden="true"></span>
           <div>
             <h1>牧童笛之達人</h1>

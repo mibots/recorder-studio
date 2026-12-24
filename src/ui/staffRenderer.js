@@ -44,8 +44,8 @@ function beatsToVexDuration(beats) {
  */
 export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', showLabel = true } = {}) {
   container.innerHTML = '';
-  const W = 144;
-  const H = 104;
+  const W = 148;
+  const H = 122;
 
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(W, H);
@@ -53,7 +53,7 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
   ctx.setFillStyle('#231815');
   ctx.setStrokeStyle('#4a2511');
 
-  const stave = new Stave(6, 12, W - 12);
+  const stave = new Stave(6, 22, W - 12);
   stave.setStyle({ strokeStyle: '#5c3a21', fillStyle: '#231815' });
   stave.addClef('treble');
   stave.setContext(ctx).draw();
@@ -67,20 +67,21 @@ export function renderSingleNoteStaff(container, note, { labelMode = 'pitch', sh
     }
     if (showLabel) {
       const ann = new Annotation(formatNoteLabel(note, labelMode))
-        .setFont('M PLUS Rounded 1c', 14, 'bold')
+        .setFont('M PLUS Rounded 1c', 13, 'bold')
         .setVerticalJustification(Annotation.VerticalJustify.TOP);
       sn.addModifier(ann);
     }
 
     const voice = new Voice({ numBeats: 2, beatValue: 4 }).setStrict(false);
     voice.addTickables([sn]);
-    new Formatter().joinVoices([voice]).format([voice], W - 74);
+    new Formatter().joinVoices([voice]).format([voice], W - 76);
     voice.draw(ctx, stave);
   }
 
   const svg = container.querySelector('svg');
   if (svg) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svg.removeAttribute('width');
     svg.removeAttribute('height');
     svg.style.width = '100%';
