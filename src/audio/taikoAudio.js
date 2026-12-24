@@ -40,6 +40,10 @@ export class TaikoAudioEngine {
     this.previewTimers = [];
     this.previewRunning = false;
     this.previewSongId = null;
+    this.previewSong = null;
+    this.previewSpeed = 1.0;
+    this.previewStepIndex = 0;
+    this.previewActiveNodes = [];
   }
 
   _ensureCtx() {
@@ -199,11 +203,14 @@ export class TaikoAudioEngine {
   }
 
   /**
-   * Play a looping musical preview of the highlighted song on the Taiko Song Select screen!
+   * Play a looping musical preview of the highlighted song on the Taiko Song Select screen,
+   * dynamically reading `this.previewSpeed` so adjusting speed shifts tempo in real time!
    */
-  startSongPreview(song) {
+  startSongPreview(song, speed = 1.0) {
     this.stopBgm();
     this.stopSongPreview();
+    this.previewSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1.0;
+    this.previewSong = song || null;
     if (this.bgmMuted || !song || !song.notes?.length) return;
 
     const ctx = this._ensureCtx();
@@ -211,44 +218,92 @@ export class TaikoAudioEngine {
 
     this.previewRunning = true;
     this.previewSongId = song.id;
+    this.previewStepIndex = 0;
+    this._schedulePreviewStep();
+  }
 
-    const bpm = song.defaultBpm || 78;
-    const beatMs = 60000 / bpm;
-    // Preview first 16 notes smoothly in a loop
-    const slice = song.notes.slice(0, 16);
+  /**
+   * Instantly switch the live Song Select melody preview tempo in real time
+   * without restarting from note 0 or waiting for a long note to finish!
+   */
+  setPreviewSpeed(nextSpeed, fallbackSong = null) {
+    const spd = Number.isFinite(nextSpeed) && nextSpeed > 0 ? nextSpeed : 1.0;
+    this.previewSpeed = spd;
+    if (this.bgmMuted) return;
 
-    const scheduleLoop = () => {
-      if (!this.previewRunning || this.bgmMuted) return;
-      let offsetMs = 0;
+    if (this.previewRunning && this.previewSong) {
+      this.previewTimers.forEach((id) => clearTimeout(id));
+      this.previewTimers = [];
+      this._fadeOutActivePreviewNodes();
+      // Immediately trigger the current/next melody step at the new tempo so the player hears it right away!
+      this._schedulePreviewStep();
+    } else if (fallbackSong) {
+      this.startSongPreview(fallbackSong, spd);
+    }
+  }
 
-      slice.forEach((ev) => {
-        const noteObj = NOTE_BY_ID[ev.note];
-        const durMs = ev.beats * beatMs;
-        const t = setTimeout(() => {
-          if (!this.previewRunning || this.bgmMuted || !noteObj) return;
-          this._playPreviewRecorderTone(noteObj.freq, durMs * 0.88);
-        }, offsetMs);
-        this.previewTimers.push(t);
-        offsetMs += durMs;
-      });
+  _schedulePreviewStep() {
+    if (!this.previewRunning || this.bgmMuted || !this.previewSong) return;
+    const slice = this.previewSong.notes.slice(0, 16);
+    if (!slice.length) return;
 
+    if (this.previewStepIndex >= slice.length) {
+      this.previewStepIndex = 0;
+      const pauseMs = Math.round(550 / Math.max(0.5, this.previewSpeed));
       const loopTimer = setTimeout(() => {
-        if (this.previewRunning && !this.bgmMuted) {
-          this.previewTimers = [];
-          scheduleLoop();
-        }
-      }, offsetMs + 650);
+        this.previewTimers = [];
+        this._schedulePreviewStep();
+      }, pauseMs);
       this.previewTimers.push(loopTimer);
-    };
+      return;
+    }
 
-    scheduleLoop();
+    const ev = slice[this.previewStepIndex];
+    this.previewStepIndex += 1;
+
+    const bpm = this.previewSong.defaultBpm || 78;
+    const beatMs = (60000 / bpm) / this.previewSpeed;
+    const durMs = Math.max(90, ev.beats * beatMs);
+    const noteObj = NOTE_BY_ID[ev.note];
+
+    if (noteObj) {
+      this._playPreviewRecorderTone(noteObj.freq, durMs * 0.88);
+    }
+
+    const nextTimer = setTimeout(() => {
+      this.previewTimers = [];
+      this._schedulePreviewStep();
+    }, durMs);
+    this.previewTimers.push(nextTimer);
+  }
+
+  _fadeOutActivePreviewNodes() {
+    const ctx = this.ctx;
+    const now = ctx ? ctx.currentTime : 0;
+    this.previewActiveNodes.forEach(({ osc, overtone, gain }) => {
+      try {
+        if (ctx && gain) {
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value || 0.05), now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.025);
+        }
+        if (osc) osc.stop(now + 0.03);
+        if (overtone) overtone.stop(now + 0.03);
+      } catch {
+        // Ignore already-stopped nodes
+      }
+    });
+    this.previewActiveNodes = [];
   }
 
   _playPreviewRecorderTone(freq, durMs) {
     const ctx = this._ensureCtx();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    const durSec = Math.max(0.12, durMs / 1000);
+    const durSec = Math.max(0.10, durMs / 1000);
+
+    // Subtle crisp tempo pulse at note onset so speed changes are immediately felt
+    this._softTaikoHit(ctx, now, 740, 0.026);
 
     const osc = ctx.createOscillator();
     const overtone = ctx.createOscillator();
@@ -263,14 +318,21 @@ export class TaikoAudioEngine {
     overGain.gain.setValueAtTime(0.08, now);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.13, now + 0.035);
-    gain.gain.setValueAtTime(0.11, now + Math.max(0.05, durSec - 0.05));
+    gain.gain.linearRampToValueAtTime(0.13, now + Math.min(0.03, durSec * 0.25));
+    gain.gain.setValueAtTime(0.11, now + Math.max(0.04, durSec - 0.045));
     gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
 
     osc.connect(gain);
     overtone.connect(overGain);
     overGain.connect(gain);
     gain.connect(ctx.destination);
+
+    const entry = { osc, overtone, gain };
+    this.previewActiveNodes.push(entry);
+    osc.onended = () => {
+      const idx = this.previewActiveNodes.indexOf(entry);
+      if (idx !== -1) this.previewActiveNodes.splice(idx, 1);
+    };
 
     osc.start(now);
     overtone.start(now);
@@ -283,5 +345,6 @@ export class TaikoAudioEngine {
     this.previewSongId = null;
     this.previewTimers.forEach((id) => clearTimeout(id));
     this.previewTimers = [];
+    this._fadeOutActivePreviewNodes();
   }
 }

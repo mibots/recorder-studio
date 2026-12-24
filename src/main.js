@@ -610,7 +610,7 @@ function renderSongList() {
   });
 }
 
-function setPlaybackSpeed(nextSpeed = 1.0, { restartIfPlaying = false } = {}) {
+function setPlaybackSpeed(nextSpeed = 1.0, { restartIfPlaying = false, updateLivePreview = false } = {}) {
   const spd = Number.isFinite(nextSpeed) && nextSpeed > 0 ? nextSpeed : 1.0;
   state.speed = spd;
   const isDefault = Math.abs(spd - 1.0) < 0.01;
@@ -638,6 +638,16 @@ function setPlaybackSpeed(nextSpeed = 1.0, { restartIfPlaying = false } = {}) {
     dom.scoreActiveTitle.textContent = isDefault
       ? `${song.title}（${effBpm} BPM · 預設速度）`
       : `${song.title}（${effBpm} BPM · ${spd.toFixed(1)}x）`;
+  }
+
+  // Real-time tempo change on Taiko Song Select stage so the player immediately hears the faster/slower speed!
+  if (updateLivePreview && state.screen === 'portal' && state.portalStep === 'songs' && song) {
+    taikoAudio.setPreviewSpeed(spd, song);
+    if (!taikoAudio.bgmMuted && dom.songsPreviewPill) {
+      const spdTag = isDefault ? '1.0x 預設' : `${spd.toFixed(1)}x`;
+      dom.songsPreviewPill.textContent = `🎵 正在試聽：《${song.title}》 · ${effBpm} BPM（${spdTag}）`;
+      dom.songsPreviewPill.classList.remove('paused');
+    }
   }
 
   updateMetronomeUI();
@@ -1468,9 +1478,10 @@ function renderPortalSongSelect() {
     dom.ssFocusTip.textContent = activeSong.focusTip || '';
 
     if (!taikoAudio.bgmMuted) {
-      dom.songsPreviewPill.textContent = `🎵 正在試聽：《${activeSong.title}》`;
+      const spdTag = isDefaultSpd ? '1.0x 預設' : `${state.speed.toFixed(1)}x`;
+      dom.songsPreviewPill.textContent = `🎵 正在試聽：《${activeSong.title}》 · ${effBpm} BPM（${spdTag}）`;
       dom.songsPreviewPill.classList.remove('paused');
-      taikoAudio.startSongPreview(activeSong);
+      taikoAudio.startSongPreview(activeSong, state.speed);
     } else {
       dom.songsPreviewPill.textContent = '🔇 音樂已靜音';
       dom.songsPreviewPill.classList.add('paused');
@@ -2156,7 +2167,7 @@ if (dom.ssSpeedButtons) {
     btn.addEventListener('click', () => {
       taikoAudio.playKa();
       const nextSpd = parseFloat(btn.dataset.speed) || 1.0;
-      setPlaybackSpeed(nextSpd, { restartIfPlaying: false });
+      setPlaybackSpeed(nextSpd, { restartIfPlaying: false, updateLivePreview: true });
     });
   });
 }
