@@ -328,25 +328,37 @@ export function renderScrollingScore(container, song, layout, {
     ctx.restore();
   });
 
-  // Update exact note X positions in layout.items & draw subtle active highlight column
+  // Update exact note X positions in layout.items, draw active note badge & 60fps live playhead cursor
   const svg = container.querySelector('svg');
   if (svg) {
+    const trailingRunway = 640; // Extra scrollable runway so staff keeps gliding smoothly to the very last note
+    const totalSvgW = W + trailingRunway;
     const targetH = Math.round(154 * staffZoom);
     const scale = targetH / H;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    layout.scale = scale;
+    layout.endSvgX = W - 18;
+    layout.endX = (W - 18) * scale;
+
+    svg.setAttribute('viewBox', `0 0 ${totalSvgW} ${H}`);
     svg.removeAttribute('width');
     svg.removeAttribute('height');
     svg.style.height = `${targetH}px`;
-    svg.style.width = `${Math.round(W * scale)}px`;
+    svg.style.width = `${Math.round(totalSvgW * scale)}px`;
+    svg.style.minWidth = `${Math.round(totalSvgW * scale)}px`;
+    svg.style.flexShrink = '0';
     svg.style.display = 'block';
     svg.classList.add('scrolling-score-svg');
+
+    let activeSvgX = null;
     allRenderedEntries.forEach(({ origIdx, vfNote, ev }) => {
       try {
         const absX = vfNote.getAbsoluteX();
         if (ev.tiePart !== 'end' && layout.items[origIdx]) {
+          layout.items[origIdx].svgX = absX;
           layout.items[origIdx].x = absX * scale;
         }
-        if (origIdx === activeIndex) {
+        if (origIdx === activeIndex && ev.tiePart !== 'end') {
+          activeSvgX = absX;
           const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
           rect.setAttribute('x', String(absX - 14));
           rect.setAttribute('y', '12');
@@ -362,5 +374,54 @@ export function renderScrollingScore(container, song, layout, {
         // Ignore if getAbsoluteX unavailable
       }
     });
+
+    // Live continuous 60fps playhead bar (updated smoothly via updateStaffPlayhead)
+    const phGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    phGroup.setAttribute('class', 'staff-live-playhead');
+    phGroup.style.display = activeSvgX !== null ? '' : 'none';
+    if (activeSvgX !== null) {
+      phGroup.setAttribute('transform', `translate(${(activeSvgX + 5).toFixed(2)}, 0)`);
+    }
+
+    const phLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    phLine.setAttribute('x1', '0');
+    phLine.setAttribute('y1', '14');
+    phLine.setAttribute('x2', '0');
+    phLine.setAttribute('y2', String(H - 12));
+    phLine.setAttribute('stroke', '#e5392e');
+    phLine.setAttribute('stroke-width', '2.6');
+    phLine.setAttribute('stroke-linecap', 'round');
+    phLine.setAttribute('opacity', '0.88');
+    phGroup.appendChild(phLine);
+
+    const phHead = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    phHead.setAttribute('points', '-6,10 6,10 0,19');
+    phHead.setAttribute('fill', '#e5392e');
+    phGroup.appendChild(phHead);
+
+    svg.appendChild(phGroup);
   }
 }
+
+/**
+ * Smoothly glide the live playhead cursor & horizontal SVG translation at 60 FPS
+ * so the VexFlow five-line staff moves continuously in lockstep with the music & Taiko highway!
+ */
+export function updateStaffPlayhead(container, layout, curSvgX, anchorPx = 124) {
+  if (!container || !layout) return;
+  const scale = layout.scale || 0.77;
+  const ph = container.querySelector('.staff-live-playhead');
+  if (ph) {
+    ph.style.display = '';
+    ph.setAttribute('transform', `translate(${curSvgX.toFixed(2)}, 0)`);
+  }
+  const curPx = curSvgX * scale;
+  const offsetPx = Math.max(0, curPx - anchorPx);
+  const svg = container.querySelector('.scrolling-score-svg');
+  if (svg) {
+    if (container.scrollLeft !== 0) container.scrollLeft = 0;
+    svg.style.willChange = 'transform';
+    svg.style.transform = `translate3d(${(-offsetPx).toFixed(2)}px, 0, 0)`;
+  }
+}
+

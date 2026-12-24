@@ -48,8 +48,8 @@ export class Recorder3DScene {
     this.transparentBack = false;
     this.pipZoomed = false;
 
-    // Camera orbit offsets (first-person default)
-    this.orbitYaw = 0;
+    // Camera orbit offsets (first-person default with subtle 3D depth slant)
+    this.orbitYaw = -0.11;
     this.orbitPitch = 0;
     this.isDragging = false;
     this.lastPointer = { x: 0, y: 0 };
@@ -409,13 +409,13 @@ export class Recorder3DScene {
   }
 
   _applyPipCameraPose() {
-    // Looking up at the back thumb hole (0) from underneath
+    // Looking up at the back thumb hole (0) from underneath (world pos of hole 0 is ~(0, -0.70, 1.52))
     if (this.pipZoomed) {
-      this.pipCamera.position.set(-0.35, -1.75, 2.55);
-      this.pipCamera.lookAt(0, -0.1, 1.55);
+      this.pipCamera.position.set(-0.32, -1.92, 2.24);
+      this.pipCamera.lookAt(0, -0.66, 1.52);
     } else {
-      this.pipCamera.position.set(-0.55, -2.55, 3.35);
-      this.pipCamera.lookAt(0, -0.1, 1.45);
+      this.pipCamera.position.set(-0.52, -2.58, 2.86);
+      this.pipCamera.lookAt(0, -0.62, 1.48);
     }
   }
 
@@ -446,7 +446,7 @@ export class Recorder3DScene {
   }
 
   resetView() {
-    this.orbitYaw = 0;
+    this.orbitYaw = -0.11;
     this.orbitPitch = 0;
     this._applyCameraPose();
   }
@@ -507,11 +507,13 @@ export class Recorder3DScene {
     const tick = () => {
       this._rafId = requestAnimationFrame(tick);
       const dt = Math.min(clock.getDelta(), 0.05);
-      const lerpSpeed = Math.min(1, dt * 14);
+      const pressLerp = Math.min(1, dt * 18);
+      const liftLerp = Math.min(1, dt * 13);
 
       for (let i = 0; i < 8; i++) {
-        // Smoothly interpolate hole coverage (0 = open, 0.5 = half, 1 = closed)
-        this.currentHoles[i] += (this.targetHoles[i] - this.currentHoles[i]) * lerpSpeed;
+        // Crisp downward finger press, graceful cushioned finger release
+        const delta = this.targetHoles[i] - this.currentHoles[i];
+        this.currentHoles[i] += delta * (delta > 0 ? pressLerp : liftLerp);
         const val = this.currentHoles[i];
         const target = this.targetHoles[i];
         const isLeft = i <= 3;
@@ -541,7 +543,7 @@ export class Recorder3DScene {
 
       // Drive the genuine 25-bone anatomical human hand skeletons
       if (this.riggedHands) {
-        this.riggedHands.update(this.currentHoles, this.targetHoles);
+        this.riggedHands.update(this.currentHoles, this.targetHoles, dt, this.isBlowing);
       }
 
       // Animate breath mist when blowing

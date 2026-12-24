@@ -15,6 +15,7 @@ import {
   renderSingleNoteStaff,
   computeScoreLayout,
   renderScrollingScore,
+  updateStaffPlayhead,
 } from './ui/staffRenderer.js';
 import { TaikoGameLane } from './ui/taikoLane.js';
 import {
@@ -623,6 +624,7 @@ function loadSelectedSong() {
     results: [],
     staffZoom: state.staffZoom,
   });
+  dom.scoreScrollContainer.scrollLeft = 0;
   // Preview first note fingering on 3D recorder
   if (song.notes[0]) {
     const firstHoles = getFingering(song.notes[0].note, state.system);
@@ -633,9 +635,15 @@ function loadSelectedSong() {
   updateTargetReadout();
 }
 
+let staffScrollRafId = null;
+
 function clearPlaybackTimers() {
   playbackTimers.forEach((id) => clearTimeout(id));
   playbackTimers = [];
+  if (staffScrollRafId !== null) {
+    cancelAnimationFrame(staffScrollRafId);
+    staffScrollRafId = null;
+  }
 }
 
 function finalizeCurrentNoteEvaluation(noteIndex) {
@@ -837,10 +845,14 @@ async function startPlayback(sessionMode = 'demo') {
     playbackTimers.push(mt);
   }
 
+  const countInMs = offsetMs;
+  const noteTimeline = [];
+
   // Schedule each note in the song
   song.notes.forEach((ev, idx) => {
     const noteObj = NOTE_BY_ID[ev.note];
     const durMs = ev.beats * beatMs;
+    noteTimeline.push({ idx, startMs: offsetMs, endMs: offsetMs + durMs });
 
     const startTimer = setTimeout(() => {
       if (!state.isPlaying) return;
@@ -869,7 +881,7 @@ async function startPlayback(sessionMode = 'demo') {
       dom.scoreLiveTip.textContent = ev.tip || song.focusTip;
       updateTargetReadout();
 
-      // Always update BOTH VexFlow Staff (top row) and Taiko Lane (bottom row) simultaneously!
+      // Re-render VexFlow active highlight & judgment badges while 60fps RAF loop keeps scroll position smooth!
       renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
         labelMode: state.labelMode,
         activeIndex: idx,
@@ -877,9 +889,8 @@ async function startPlayback(sessionMode = 'demo') {
         staffZoom: state.staffZoom,
       });
       const item = currentLayout.items[idx];
-      if (item) {
-        const targetScroll = Math.max(0, item.x - dom.scoreScrollContainer.clientWidth * 0.38);
-        dom.scoreScrollContainer.scrollLeft = targetScroll;
+      if (item && typeof item.svgX === 'number') {
+        updateStaffPlayhead(dom.scoreScrollContainer, currentLayout, item.svgX + 5, 124);
       }
     }, offsetMs);
     playbackTimers.push(startTimer);
@@ -896,6 +907,53 @@ async function startPlayback(sessionMode = 'demo') {
 
     offsetMs += durMs;
   });
+
+  // Launch continuous 60fps VexFlow staff scroll & playhead cursor vertically synced with Taiko HIT_X (132px)
+  const playbackEpoch = performance.now();
+  renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
+    labelMode: state.labelMode,
+    activeIndex: -1,
+    results: state.playResults,
+    staffZoom: state.staffZoom,
+  });
+
+  const tickStaffScroll = () => {
+    if (!state.isPlaying) return;
+    const elapsed = performance.now() - playbackEpoch;
+    const items = currentLayout?.items || [];
+    if (items.length > 0) {
+      const firstSvgX = (items[0].svgX ?? 116) + 5;
+      let curSvgX = firstSvgX;
+
+      if (elapsed < countInMs && countInMs > 0) {
+        const p = Math.max(0, Math.min(1, elapsed / countInMs));
+        const leadInX = Math.max(24, firstSvgX - 54);
+        curSvgX = leadInX + (firstSvgX - leadInX) * p;
+      } else {
+        // Locate current note span on timeline and interpolate smoothly toward next note
+        let slot = noteTimeline[noteTimeline.length - 1];
+        for (let i = 0; i < noteTimeline.length; i++) {
+          if (elapsed < noteTimeline[i].endMs) {
+            slot = noteTimeline[i];
+            break;
+          }
+        }
+        if (slot) {
+          const span = Math.max(1, slot.endMs - slot.startMs);
+          const frac = Math.max(0, Math.min(1, (elapsed - slot.startMs) / span));
+          const x0 = (items[slot.idx]?.svgX ?? 116) + 5;
+          const x1 = slot.idx + 1 < items.length
+            ? (items[slot.idx + 1].svgX ?? (x0 + 48)) + 5
+            : Math.max(x0 + 52, currentLayout.endSvgX ?? (x0 + 64));
+          curSvgX = x0 + (x1 - x0) * frac;
+        }
+      }
+
+      updateStaffPlayhead(dom.scoreScrollContainer, currentLayout, curSvgX, 124);
+    }
+    staffScrollRafId = requestAnimationFrame(tickStaffScroll);
+  };
+  staffScrollRafId = requestAnimationFrame(tickStaffScroll);
 
   // End of song
   const endTimer = setTimeout(() => {
@@ -923,6 +981,7 @@ function finishPlayback() {
     labelMode: state.labelMode,
     activeIndex: -1,
     results: state.playResults,
+    staffZoom: state.staffZoom,
   });
 
   // Show evaluation summary & save record + per-note analytics if Self-Play Grading mode was used
@@ -1075,6 +1134,10 @@ function stopPlayback() {
   synth.stopNote(true);
   recorder3D.setBlowing(false);
   dom.countinOverlay.classList.add('hidden');
+  const ph = dom.scoreScrollContainer?.querySelector('.staff-live-playhead');
+  if (ph) ph.style.display = 'none';
+  const svg = dom.scoreScrollContainer?.querySelector('.scrolling-score-svg');
+  if (svg) svg.style.transform = '';
   state.isPlaying = false;
   state.playNoteIndex = -1;
   dom.btnPlayDemo.disabled = false;
