@@ -60,15 +60,10 @@ function makeHandOrientation(side) {
  * Applies sequential rotations `[a0, a1, a2]` around `axis` (in Armature local space)
  * at each joint's pivot, updating both `position` and `quaternion` of all downstream bones!
  */
-function applyFlatChainFK(chain, angles, axis, baseOffset = null) {
+function applyFlatChainFK(chain, angles, axis) {
   if (!chain || !chain.length || !chain[0]) return;
 
-  // Start from saved rest positions & quaternions
-  const curPos = chain.map((b) => {
-    const p = b.userData.restPos.clone();
-    if (baseOffset) p.add(baseOffset);
-    return p;
-  });
+  const curPos = chain.map((b) => b.userData.restPos.clone());
   const curQuat = chain.map((b) => b.userData.restQuat.clone());
   const dq = new THREE.Quaternion();
   const offset = new THREE.Vector3();
@@ -79,7 +74,6 @@ function applyFlatChainFK(chain, angles, axis, baseOffset = null) {
     dq.setFromAxisAngle(axis, ang);
     const pivot = curPos[j].clone();
 
-    // Rotate joint j and every downstream joint k >= j around pivot
     for (let k = j; k < chain.length; k++) {
       if (k > j) {
         offset.copy(curPos[k]).sub(pivot).applyQuaternion(dq);
@@ -134,7 +128,8 @@ export class RiggedHumanHands {
           const wrapper = new THREE.Group();
           wrapper.position.copy(pos);
           wrapper.quaternion.copy(makeHandOrientation(side));
-          wrapper.rotateZ(side * 0.05);
+          // Gentle natural wrist roll so thumbs sit cleanly UNDER the barrel while fingers arch OVER top
+          wrapper.rotateZ(side * 0.14);
           wrapper.scale.setScalar(scale);
           wrapper.add(root);
           this.recorderGroup.add(wrapper);
@@ -147,8 +142,8 @@ export class RiggedHumanHands {
     });
 
     Promise.all([
-      loadOne(`${baseUrl}models/hand-left.glb`, -1, new THREE.Vector3(-2.95, 0.42, 1.04), 25.2),
-      loadOne(`${baseUrl}models/hand-right.glb`, 1, new THREE.Vector3(3.38, 0.40, -1.52), 25.0),
+      loadOne(`${baseUrl}models/hand-left.glb`, -1, new THREE.Vector3(-2.72, 0.12, 1.62), 25.0),
+      loadOne(`${baseUrl}models/hand-right.glb`, 1, new THREE.Vector3(3.12, 0.10, -0.86), 24.8),
     ])
       .then(([left, right]) => {
         const grabChain = (bank, names) => names.map((n) => bank[n]).filter(Boolean);
@@ -193,42 +188,12 @@ export class RiggedHumanHands {
           'thumb-tip',
         ]);
 
-        this.leftWrapper = left.wrapper;
-        this.leftThumbAnchorOffset = new THREE.Vector3();
-
-        // Static relaxed postures for unused left pinky & right support thumb (kept clear of barrel)
+        // Pure anatomical rotation (no bone translation/stretching!):
+        // Left pinky relaxed slightly lifted; Right thumb curls INWARD underneath barrel to support it
         const zAxis = new THREE.Vector3(0, 0, 1);
-        applyFlatChainFK(this.leftPinkyChain, [-0.15, 0.25, 0.15], zAxis);
-        applyFlatChainFK(this.rightThumbChain, [-0.85, -0.35, -0.15], zAxis);
-
-        // Auto-calibrate left thumb so its pad lands DEAD-CENTER on underside back hole 0 (0, -0.35, 1.65)!
-        const thumbChain = this.chains[0]?.bones;
-        if (thumbChain && thumbChain.length >= 4) {
-          applyFlatChainFK(thumbChain, [0.55, 0.22, 0.10], zAxis);
-          left.wrapper.updateMatrixWorld(true);
-          const tipLocal = thumbChain[3].position.clone();
-          const tipInRecorder = tipLocal.clone().applyMatrix4(left.wrapper.matrix);
-          const targetHole0 = new THREE.Vector3(0.0, -0.35, 1.65);
-          const deltaRecorder = targetHole0.sub(tipInRecorder);
-          const invMat = left.wrapper.matrix.clone().invert();
-          const zeroInLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(invMat);
-          const deltaInLocal = deltaRecorder.clone().applyMatrix4(invMat).sub(zeroInLocal);
-          this.leftThumbAnchorOffset.copy(deltaInLocal);
-        }
-
-        // Auto-calibrate right support thumb cleanly UNDERNEATH the recorder barrel between holes 4 & 5 (0, -0.34, -1.22)!
-        if (this.rightThumbChain && this.rightThumbChain.length >= 4) {
-          applyFlatChainFK(this.rightThumbChain, [-0.55, -0.22, -0.10], zAxis);
-          right.wrapper.updateMatrixWorld(true);
-          const rTipLocal = this.rightThumbChain[3].position.clone();
-          const rTipInRecorder = rTipLocal.clone().applyMatrix4(right.wrapper.matrix);
-          const targetSupport = new THREE.Vector3(0.0, -0.34, -1.22);
-          const rDeltaRecorder = targetSupport.sub(rTipInRecorder);
-          const rInvMat = right.wrapper.matrix.clone().invert();
-          const rZeroInLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(rInvMat);
-          const rDeltaInLocal = rDeltaRecorder.clone().applyMatrix4(rInvMat).sub(rZeroInLocal);
-          applyFlatChainFK(this.rightThumbChain, [-0.55, -0.22, -0.10], zAxis, rDeltaInLocal);
-        }
+        const rightThumbAxis = new THREE.Vector3(0.35, -0.55, 0.76).normalize();
+        applyFlatChainFK(this.leftPinkyChain, [-0.24, 0.22, 0.14], zAxis);
+        applyFlatChainFK(this.rightThumbChain, [0.58, 0.28, 0.14], rightThumbAxis);
 
         this.ready = true;
       })
@@ -238,14 +203,15 @@ export class RiggedHumanHands {
   }
 
   /**
-   * Smoothly drive all 8 fingers via Forward Kinematics every frame!
-   * val = 1 (closed): arched naturally onto the top surface of the tone hole (no barrel clipping!)
-   * val = 0 (open):   clearly lifted upward away from tone hole so students see every move!
-   * val = 0.5 (half): thumb pinched slightly back to expose half of hole 0
+   * Smoothly drive all 8 fingers via pure anatomical Forward Kinematics every frame!
+   * - Closed (val = 1): natural arched finger curve clearing the barrel side and resting on top of the hole
+   * - Open (val = 0):   clearly lifted upward away from tone hole
+   * - Half (val = 0.5): left thumb gently bent to expose half of back hole 0
    */
   update(currentHoles, targetHoles) {
     if (!this.ready) return;
     const zAxis = new THREE.Vector3(0, 0, 1);
+    const leftThumbAxis = new THREE.Vector3(0.28, 0.45, 0.85).normalize();
 
     for (let i = 0; i < 8; i++) {
       const c = this.chains[i];
@@ -255,37 +221,24 @@ export class RiggedHumanHands {
       const isHalf = Math.abs((targetHoles[i] ?? 0) - 0.5) < 0.1;
 
       if (c.isThumb) {
-        // Left thumb auto-calibrated directly onto underside back hole 0 (0, -0.35, 1.65):
-        //   In Left Armature local space: +X = world -Y (away downward), +Y = world -X (outward left), +Z = world -Z (toward foot)
-        //   val = 1 (closed):   lands dead-center covering back hole 0!
-        //   val = 0.5 (half):   slides slightly outward/downward to expose half of hole 0!
-        //   val = 0 (open):     lifts clearly away downward & outward so hole 0 is 100% open!
+        // Pure anatomical thumb rotation underneath back hole 0 (zero stretching, zero barrel penetration!)
         const openAmt = 1 - val;
-        const pinch = isHalf ? 0.32 : 0;
-        const thumbOffset = this.leftThumbAnchorOffset.clone().add(
-          new THREE.Vector3(
-            openAmt * 0.014,                         // +X local = drop away downward from barrel
-            openAmt * 0.012 + (isHalf ? 0.0045 : 0), // +Y local = slide outward left to reveal half/full hole
-            isHalf ? 0.003 : 0
-          )
-        );
+        const pinch = isHalf ? 0.28 : 0;
         applyFlatChainFK(
           c.bones,
-          [0.55 - openAmt * 0.45, 0.22 - openAmt * 0.22 + pinch * 0.4, 0.10 + pinch],
-          zAxis,
-          thumbOffset
+          [0.52 - openAmt * 0.48, 0.22 - openAmt * 0.22 + pinch * 0.35, 0.12 + pinch],
+          leftThumbAxis
         );
       } else {
-        // In Armature space:
-        //   Left hand (side = -1):  +Z rotation curls downward onto hole top, -Z lifts clearly UPWARD!
-        //   Right hand (side = +1): -Z rotation curls downward onto hole top, +Z lifts clearly UPWARD!
+        // Left hand (side = -1): +Z curls DOWN (downSign = +1), -Z lifts UP
+        // Right hand (side = +1): -Z curls DOWN (downSign = -1), +Z lifts UP
         const downSign = c.side < 0 ? 1 : -1;
         const liftAmt = 1 - val;
 
-        // Gentle arch onto top barrel surface when closed; unmistakable upward lift when open
-        const aProx = downSign * (0.14 * val - 0.52 * liftAmt);
-        const aMid  = downSign * (0.20 * val + 0.06 * liftAmt);
-        const aDist = downSign * (0.12 * val);
+        // Arched natural posture: knuckle lifts slightly to clear barrel side, middle & tip curve smoothly onto hole top
+        const aProx = -downSign * (0.14 * val + 0.54 * liftAmt);
+        const aMid  =  downSign * (0.30 * val + 0.08 * liftAmt);
+        const aDist =  downSign * (0.22 * val + 0.04 * liftAmt);
 
         applyFlatChainFK(c.bones, [aProx, aMid, aDist], zAxis);
       }
