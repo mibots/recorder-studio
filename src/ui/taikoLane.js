@@ -344,8 +344,9 @@ export class TaikoGameLane {
     if (!parent || parent.classList.contains('hidden')) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = Math.max(320, Math.floor(parent.clientWidth || 760));
-    const H = 176;
+    const W = Math.max(280, Math.floor(parent.clientWidth || 760));
+    const H = Math.max(134, Math.floor(parent.clientHeight || 176));
+    const compactH = H < 162;
 
     if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
       canvas.width = Math.floor(W * dpr);
@@ -358,7 +359,7 @@ export class TaikoGameLane {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 1. Warm Japanese Wooden Arcade Cabinet Backdrop
+    // 1. Warm Wooden Cabinet Backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
     bgGrad.addColorStop(0, '#5a2e16');
     bgGrad.addColorStop(0.24, '#3b1d0d');
@@ -367,50 +368,53 @@ export class TaikoGameLane {
     ctx.fillRect(0, 0, W, H);
 
     // Top HUD strip (Mode pill + Soul Gauge + Score/Combo)
+    const hudY = compactH ? 5 : 7;
+    const hudMidY = hudY + 10.5;
     const isGrade = this.mode === 'grade';
     ctx.fillStyle = isGrade ? '#e5392e' : '#12a5d9';
     ctx.beginPath();
-    ctx.roundRect(10, 7, 110, 22, 11);
+    ctx.roundRect(10, hudY, 108, 21, 10.5);
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#231815';
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 11px "M PLUS Rounded 1c", "Noto Sans TC", sans-serif';
+    ctx.font = '900 10.5px "M PLUS Rounded 1c", "Noto Sans TC", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(isGrade ? '🎤 自己吹奏評分' : '🎧 示範吹奏模式', 65, 18);
+    ctx.fillText(isGrade ? '🎤 自己吹奏評分' : '🎧 示範吹奏模式', 64, hudMidY);
 
     // Soul Gauge in center-left of HUD
-    const gaugeX = 132;
-    const gaugeW = Math.min(220, Math.max(120, W - 360));
-    if (W > 460) {
-      this._drawSoulGauge(ctx, gaugeX, 11, gaugeW);
+    const gaugeX = 128;
+    const gaugeW = Math.min(220, Math.max(115, W - 350));
+    if (W > 470) {
+      this._drawSoulGauge(ctx, gaugeX, hudY + 3.5, gaugeW);
     }
 
     // Score & Combo on right
     if (isGrade) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#ffcc29';
-      ctx.font = '900 14.5px "JetBrains Mono", monospace';
-      ctx.fillText(`${String(this.score).padStart(6, '0')} 分`, W - 14, 18);
+      ctx.font = '900 14px "JetBrains Mono", monospace';
+      ctx.fillText(`${String(this.score).padStart(6, '0')} 分`, W - 12, hudMidY);
 
-      if (this.combo > 0) {
+      if (this.combo > 0 && W > 340) {
         ctx.fillStyle = '#4ade80';
-        ctx.font = '900 13px "M PLUS Rounded 1c", "Noto Sans TC", sans-serif';
-        ctx.fillText(`${this.combo} 連擊！`, W - 120, 18);
+        ctx.font = '900 12.5px "M PLUS Rounded 1c", "Noto Sans TC", sans-serif';
+        ctx.fillText(`${this.combo} 連擊！`, W - 114, hudMidY);
       }
     } else {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#fff3b0';
-      ctx.font = '800 11.5px "M PLUS Rounded 1c", "Noto Sans TC", sans-serif';
-      ctx.fillText('音符到達左方判定圈時吹奏！', W - 14, 18);
+      ctx.font = '800 11px "M PLUS Rounded 1c", "Noto Sans TC", sans-serif';
+      const hintTxt = W < 420 ? '到達左圈時吹奏！' : '音符到達左方判定圈時吹奏！';
+      ctx.fillText(hintTxt, W - 12, hudMidY);
     }
 
-    // 2. Main Taiko Highway Track (Dark Lacquer with Gold Rails)
-    const laneTop = 44;
-    const laneH = 104;
+    // 2. Main Highway Track (Dark Lacquer with Gold Rails)
+    const laneTop = compactH ? 31 : 44;
+    const laneH = Math.max(82, H - laneTop - (compactH ? 21 : 28));
     const laneMidY = laneTop + laneH / 2;
 
     const trackGrad = ctx.createLinearGradient(0, laneTop, 0, laneTop + laneH);

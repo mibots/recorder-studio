@@ -2415,6 +2415,24 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space') stopBlowing();
 });
 
+// iPadOS / iOS Safari Web Audio unlock on first touch/tap
+const unlockTouchAudio = () => {
+  try {
+    if (synth && typeof synth._ensureCtx === 'function') {
+      const sCtx = synth._ensureCtx();
+      if (sCtx && sCtx.state === 'suspended') sCtx.resume();
+    }
+    if (taikoAudio && typeof taikoAudio._ensureCtx === 'function') {
+      const tCtx = taikoAudio._ensureCtx();
+      if (tCtx && tCtx.state === 'suspended') tCtx.resume();
+    }
+  } catch {
+    // Ignore audio unlock errors before gesture
+  }
+};
+window.addEventListener('pointerdown', unlockTouchAudio, { passive: true, once: true });
+window.addEventListener('touchstart', unlockTouchAudio, { passive: true, once: true });
+
 // ---- Initial Boot (Starts on Lively Grade Selection Portal!) ----
 populatePortalMascots();
 const existingStu = getActiveStudent();

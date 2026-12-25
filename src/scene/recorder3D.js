@@ -453,10 +453,23 @@ export class Recorder3DScene {
 
   resize() {
     const rect = this.mainCanvas.parentElement?.getBoundingClientRect();
-    if (!rect || rect.width < 10 || rect.height < 10) return;
-    this.camera.aspect = rect.width / rect.height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(rect.width, rect.height, false);
+    if (rect && rect.width >= 10 && rect.height >= 10) {
+      const aspect = rect.width / rect.height;
+      this.camera.aspect = aspect;
+      // Gently widen vertical FOV on narrow portrait viewports so both hands stay fully framed
+      this.camera.fov = aspect < 1.15
+        ? Math.min(52, 38 / Math.max(0.73, aspect * 0.92))
+        : 38;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(rect.width, rect.height, false);
+    }
+
+    const pipRect = this.pipCanvas?.getBoundingClientRect();
+    if (pipRect && pipRect.width >= 10 && pipRect.height >= 10) {
+      this.pipCamera.aspect = pipRect.width / pipRect.height;
+      this.pipCamera.updateProjectionMatrix();
+      this.pipRenderer.setSize(pipRect.width, pipRect.height, false);
+    }
   }
 
   _bindEvents() {
@@ -482,7 +495,8 @@ export class Recorder3DScene {
       if (!this.isDragging) return;
       this.isDragging = false;
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-      if (dist < 6 && this.onHoleClick) {
+      const tapLimit = e.pointerType === 'touch' ? 15 : 7;
+      if (dist < tapLimit && this.onHoleClick) {
         const rect = this.mainCanvas.getBoundingClientRect();
         this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -498,7 +512,15 @@ export class Recorder3DScene {
     this.mainCanvas.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', () => { this.isDragging = false; });
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this._ro = new ResizeObserver(() => this.resize());
+      if (this.mainCanvas.parentElement) this._ro.observe(this.mainCanvas.parentElement);
+      if (this.pipCanvas) this._ro.observe(this.pipCanvas);
+    }
   }
 
   _startLoop() {
