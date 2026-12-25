@@ -8,7 +8,7 @@
 export const TEACHER_ACCOUNT = {
   id: 'teacher',
   name: '音樂科老師',
-  passcode: '1234',
+  passcode: '6142',
 };
 
 export const SCHOOL_ROSTER = [];
