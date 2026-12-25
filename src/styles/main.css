@@ -4674,3 +4674,152 @@ select,
     gap: 5px;
   }
 }
+
+/* =========================================================================
+   iPad Horizontal Music-Stand Mode (📖 橫向譜架模式)
+   Collapses the right song-picker sidebar so 3D hands + scrolling VexFlow staff
+   + rhythm highway + one-tap grading bar span 100% of a horizontal iPad screen!
+   ========================================================================= */
+.music-stand-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 2px solid var(--taiko-ink);
+  background: #fffbeb;
+  color: var(--taiko-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--taiko-ink);
+  white-space: nowrap;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.music-stand-toggle-btn:hover {
+  background: #fef08a;
+}
+
+.music-stand-toggle-btn.active {
+  background: linear-gradient(180deg, #ffcc29, #f59e0b);
+  color: var(--taiko-ink);
+}
+
+.stand-quick-bar {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, #fffbeb, #fef3c7);
+  border-bottom: 2.5px solid var(--taiko-ink);
+}
+
+.app-shell.music-stand-mode {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+.app-shell.music-stand-mode .control-pane {
+  display: none !important;
+}
+
+.app-shell.music-stand-mode .stage-pane {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+}
+
+.app-shell.music-stand-mode .stand-quick-bar {
+  display: flex;
+}
+
+.stand-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--taiko-ink);
+  background: #ffffff;
+  color: var(--taiko-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--taiko-ink);
+  white-space: nowrap;
+}
+
+.stand-act-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.stand-act-btn.demo {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #ffffff;
+}
+
+.stand-act-btn.grade {
+  background: linear-gradient(180deg, #ff6b57, #e5392e);
+  color: #ffffff;
+}
+
+.stand-act-btn.stop {
+  background: #f1f5f9;
+}
+
+.stand-act-btn.metro.active {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #166534;
+}
+
+.stand-act-btn.songs {
+  margin-left: auto;
+  background: #fef08a;
+}
+
+.stand-act-btn.exit {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.stand-speed-pills {
+  display: inline-flex;
+  align-items: center;
+  background: #3b2314;
+  padding: 2px;
+  border-radius: 999px;
+  border: 2px solid var(--taiko-ink);
+  gap: 2px;
+}
+
+.stand-spd-btn {
+  min-height: 28px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #fde68a;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.stand-spd-btn.active {
+  background: #ffcc29;
+  color: var(--taiko-ink);
+}
+

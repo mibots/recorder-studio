@@ -231,6 +231,15 @@ const dom = {
   scoreLiveTip: document.getElementById('score-live-tip'),
   scoreProgressBadge: document.getElementById('score-progress-badge'),
   scoreScrollContainer: document.getElementById('score-scroll-container'),
+  btnMusicStand: document.getElementById('btn-music-stand'),
+  standQuickBar: document.getElementById('stand-quick-bar'),
+  btnStandDemo: document.getElementById('btn-stand-demo'),
+  btnStandGrade: document.getElementById('btn-stand-grade'),
+  btnStandStop: document.getElementById('btn-stand-stop'),
+  btnStandMetro: document.getElementById('btn-stand-metro'),
+  standSpeedButtons: document.querySelectorAll('.stand-spd-btn'),
+  btnStandSongs: document.getElementById('btn-stand-songs'),
+  btnStandExit: document.getElementById('btn-stand-exit'),
   playSummary: document.getElementById('play-summary'),
   sumRank: document.getElementById('sum-rank'),
   sumScore: document.getElementById('sum-score'),
@@ -778,6 +787,7 @@ function setPlaybackSpeed(nextSpeed = 1.0, { restartIfPlaying = false, updateLiv
   };
   syncBtns(dom.speedButtons);
   syncBtns(dom.ssSpeedButtons);
+  syncBtns(dom.standSpeedButtons);
 
   const song = getActiveSong();
   const baseBpm = song?.defaultBpm || 76;
@@ -988,6 +998,9 @@ async function startPlayback(sessionMode = 'demo') {
   dom.btnPlayDemo.disabled = true;
   dom.btnPlayGrade.disabled = true;
   dom.btnPlayStop.disabled = false;
+  if (dom.btnStandDemo) dom.btnStandDemo.disabled = true;
+  if (dom.btnStandGrade) dom.btnStandGrade.disabled = true;
+  if (dom.btnStandStop) dom.btnStandStop.disabled = false;
   dom.playSummary.classList.add('hidden');
   dom.scoreDrawer.classList.remove('hidden');
 
@@ -1226,6 +1239,9 @@ function finishPlayback() {
   dom.btnPlayDemo.disabled = false;
   dom.btnPlayGrade.disabled = false;
   dom.btnPlayStop.disabled = true;
+  if (dom.btnStandDemo) dom.btnStandDemo.disabled = false;
+  if (dom.btnStandGrade) dom.btnStandGrade.disabled = false;
+  if (dom.btnStandStop) dom.btnStandStop.disabled = true;
 
   renderScrollingScore(dom.scoreScrollContainer, song, currentLayout, {
     labelMode: state.labelMode,
@@ -1393,6 +1409,9 @@ function stopPlayback() {
   dom.btnPlayDemo.disabled = false;
   dom.btnPlayGrade.disabled = false;
   dom.btnPlayStop.disabled = true;
+  if (dom.btnStandDemo) dom.btnStandDemo.disabled = false;
+  if (dom.btnStandGrade) dom.btnStandGrade.disabled = false;
+  if (dom.btnStandStop) dom.btnStandStop.disabled = true;
 }
 
 // ---- Microphone Live Loop (Real-Time Blown-Note Detection) ----
@@ -2000,10 +2019,28 @@ function exportTeacherCsv() {
   URL.revokeObjectURL(url);
 }
 
+function setMusicStandMode(nextOn) {
+  const on = Boolean(nextOn) && state.mode === 'play';
+  state.musicStandMode = on;
+  if (dom.studioShell) {
+    dom.studioShell.classList.toggle('music-stand-mode', on);
+  }
+  if (dom.btnMusicStand) {
+    dom.btnMusicStand.classList.toggle('active', on);
+    dom.btnMusicStand.setAttribute('aria-pressed', String(on));
+    dom.btnMusicStand.textContent = on ? '📖 譜架模式：開' : '📖 譜架模式';
+  }
+  recorder3D.resize();
+  requestAnimationFrame(() => recorder3D.resize());
+}
+
 // ---- Mode Switching & Event Wiring ----
 function setMode(mode) {
   stopPlayback();
   state.mode = mode;
+  if (mode !== 'play' && state.musicStandMode) {
+    setMusicStandMode(false);
+  }
 
   dom.tabs.forEach((tab) => {
     const active = tab.dataset.mode === mode;
@@ -2227,15 +2264,56 @@ dom.btnStuLoginSubmit.addEventListener('click', () => {
   closeStudentModal();
 });
 
-// Interactive Metronome Helper buttons
-if (dom.btnMetroToggle) {
-  dom.btnMetroToggle.addEventListener('click', () => {
-    const next = !dom.chkMetronome.checked;
-    dom.chkMetronome.checked = next;
+// Interactive Metronome Helper & iPad Horizontal Music-Stand Mode buttons
+const toggleMetronomeEnabled = () => {
+  const next = !dom.chkMetronome.checked;
+  dom.chkMetronome.checked = next;
+  if (dom.btnMetroToggle) {
     dom.btnMetroToggle.classList.toggle('active', next);
     dom.btnMetroToggle.setAttribute('aria-pressed', String(next));
     dom.btnMetroToggle.textContent = next ? '⏱ 拍子機：開' : '⏱ 拍子機：關';
-    if (!next) stopStandaloneMetronome();
+  }
+  if (dom.btnStandMetro) {
+    dom.btnStandMetro.classList.toggle('active', next);
+    dom.btnStandMetro.setAttribute('aria-pressed', String(next));
+    dom.btnStandMetro.textContent = next ? '⏱ 拍子機：開' : '⏱ 拍子機：關';
+  }
+  if (!next) stopStandaloneMetronome();
+};
+
+if (dom.btnMetroToggle) {
+  dom.btnMetroToggle.addEventListener('click', toggleMetronomeEnabled);
+}
+if (dom.btnStandMetro) {
+  dom.btnStandMetro.addEventListener('click', toggleMetronomeEnabled);
+}
+if (dom.btnMusicStand) {
+  dom.btnMusicStand.addEventListener('click', () => setMusicStandMode(!state.musicStandMode));
+}
+if (dom.btnStandExit) {
+  dom.btnStandExit.addEventListener('click', () => setMusicStandMode(false));
+}
+if (dom.btnStandSongs) {
+  dom.btnStandSongs.addEventListener('click', () => {
+    setMusicStandMode(false);
+    showPortalSongSelectStep();
+  });
+}
+if (dom.btnStandDemo) {
+  dom.btnStandDemo.addEventListener('click', () => startPlayback('demo'));
+}
+if (dom.btnStandGrade) {
+  dom.btnStandGrade.addEventListener('click', () => startPlayback('grade'));
+}
+if (dom.btnStandStop) {
+  dom.btnStandStop.addEventListener('click', stopPlayback);
+}
+if (dom.standSpeedButtons) {
+  dom.standSpeedButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextSpd = parseFloat(btn.dataset.speed) || 1.0;
+      setPlaybackSpeed(nextSpd, { restartIfPlaying: true });
+    });
   });
 }
 

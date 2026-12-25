@@ -380,7 +380,21 @@
               <span id="staff-zoom-label" class="staff-zoom-label">100%</span>
               <button id="btn-staff-zoom-in" class="staff-zoom-btn" type="button" title="放大五線譜">＋</button>
             </div>
+            <button id="btn-music-stand" class="music-stand-toggle-btn" type="button" aria-pressed="false" title="iPad 橫向譜架模式：收起右側面板，橫向全屏顯示五線譜與 3D 指法">📖 譜架模式</button>
             <span id="score-progress-badge" class="score-progress">0 / 0 音</span>
+          </div>
+          <div id="stand-quick-bar" class="stand-quick-bar" aria-label="iPad 橫向譜架快捷操控列">
+            <button id="btn-stand-demo" class="stand-act-btn demo" type="button">🎧 示範吹奏</button>
+            <button id="btn-stand-grade" class="stand-act-btn grade" type="button">🎤 自己吹奏評分</button>
+            <button id="btn-stand-stop" class="stand-act-btn stop" type="button" disabled>⏹ 停止</button>
+            <button id="btn-stand-metro" class="stand-act-btn metro active" type="button" aria-pressed="true">⏱ 拍子機：開</button>
+            <div class="stand-speed-pills" role="group" aria-label="譜架播放速度">
+              <button class="stand-spd-btn" data-speed="0.8" type="button">0.8x</button>
+              <button class="stand-spd-btn active" data-speed="1.0" type="button">1.0x 原速</button>
+              <button class="stand-spd-btn" data-speed="1.2" type="button">1.2x</button>
+            </div>
+            <button id="btn-stand-songs" class="stand-act-btn songs" type="button">🎵 換歌</button>
+            <button id="btn-stand-exit" class="stand-act-btn exit" type="button">✕ 退出譜架</button>
           </div>
           <div id="score-scroll-container" class="score-scroll-container dual-staff-box"></div>
           <div id="taiko-lane-wrap" class="taiko-lane-wrap">
