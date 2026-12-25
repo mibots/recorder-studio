@@ -1770,15 +1770,13 @@ function setGrade(gradeId) {
 
 // ---- School Roster Login (No Self-Registration) & Teacher Login ----
 function refreshStudentProfileUI() {
-  const ses = getSession();
   const isTeacher = isTeacherLoggedIn();
   dom.btnTeacherDash.classList.toggle('hidden', !isTeacher);
   dom.btnPortalTeacher.classList.toggle('hidden', !isTeacher);
+  dom.btnStudentProfile.classList.toggle('hidden', isTeacher);
+  dom.btnPortalLogin.classList.toggle('hidden', isTeacher);
 
   if (isTeacher) {
-    dom.btnStudentProfile.classList.add('logged-in');
-    dom.profileChipText.textContent = '👩‍🏫 老師已登入';
-    dom.btnPortalLogin.textContent = '👩‍🏫 音樂科老師';
     return;
   }
 
@@ -1816,6 +1814,12 @@ function setLoginRoleTab(role) {
   const isStu = role === 'student';
   dom.loginStudentPane.classList.toggle('hidden', !isStu);
   dom.loginTeacherPane.classList.toggle('hidden', isStu);
+  if (!dom.studentModal.classList.contains('hidden')) {
+    setTimeout(() => {
+      if (isStu) dom.stuUsernameInput?.focus();
+      else dom.teacherPassInput?.focus();
+    }, 30);
+  }
 }
 
 function openStudentModal() {
@@ -2332,6 +2336,36 @@ dom.btnTeacherLoginSubmit.addEventListener('click', () => {
   closeStudentModal();
   openTeacherDashboard();
 });
+
+// Allow pressing Enter in password / username inputs to log in directly on desktop
+if (dom.teacherPassInput) {
+  dom.teacherPassInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      dom.btnTeacherLoginSubmit.click();
+    }
+  });
+}
+if (dom.stuPasswordInput) {
+  dom.stuPasswordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      dom.btnStuLoginSubmit.click();
+    }
+  });
+}
+if (dom.stuUsernameInput) {
+  dom.stuUsernameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      if (dom.stuPasswordInput && !dom.stuPasswordInput.value) {
+        dom.stuPasswordInput.focus();
+      } else {
+        dom.btnStuLoginSubmit.click();
+      }
+    }
+  });
+}
 
 dom.btnStuLogout.addEventListener('click', () => {
   logoutSession();

@@ -314,52 +314,144 @@ html, body {
 }
 
 .portal-hero-copy {
+  position: relative;
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 22px;
+}
+
+.hero-staff-ribbon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -56%);
+  width: min(940px, 96vw);
+  height: 155px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-staff-ribbon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-plaque-ensemble {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.hero-recorder {
+  width: 112px;
+  height: 176px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 6px 0 rgba(35, 24, 21, 0.16));
+  animation: recorderFloatLeft 3.6s ease-in-out infinite;
+}
+
+.hero-recorder.rec-right {
+  animation-name: recorderFloatRight;
+  animation-delay: -1.8s;
+}
+
+.recorder-hero-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+@keyframes recorderFloatLeft {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+
+@keyframes recorderFloatRight {
+  0%, 100% { transform: translateY(0) rotate(3deg); }
+  50% { transform: translateY(-8px) rotate(-3deg); }
 }
 
 .taiko-title-plaque {
+  position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px 36px 16px;
-  background: linear-gradient(180deg, #fffdf4, #fff2c6);
+  padding: 15px 38px 16px;
+  background: radial-gradient(circle at 50% 0%, #ffffff 0%, #fff8dc 58%, #ffe7a3 100%);
   border: 4px solid var(--taiko-ink);
-  border-radius: 26px;
-  box-shadow: 0 7px 0 var(--taiko-ink), inset 0 0 0 4px var(--taiko-red);
+  border-radius: 30px;
+  box-shadow:
+    0 8px 0 var(--taiko-ink),
+    0 14px 26px rgba(180, 83, 9, 0.18),
+    inset 0 0 0 4.5px var(--taiko-red),
+    inset 0 0 0 8px #fde68a;
 }
 
 .portal-kicker {
   display: inline-block;
-  padding: 4px 14px;
+  padding: 4px 16px;
   border-radius: 999px;
-  background: var(--taiko-red);
-  color: #fff8dc;
-  border: 2px solid var(--taiko-ink);
+  background: linear-gradient(180deg, #ff5e4d, #dc2626);
+  color: #fffbeb;
+  border: 2.5px solid var(--taiko-ink);
+  box-shadow: 0 2px 0 var(--taiko-ink);
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 900;
   margin-bottom: 8px;
+  letter-spacing: 0.03em;
 }
 
 .portal-hero-copy h2 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 40px);
+  font-size: clamp(28px, 4vw, 42px);
   font-weight: 900;
   color: var(--taiko-red);
   text-shadow: 2px 2px 0 #ffffff, 3.5px 3.5px 0 var(--taiko-ink);
   letter-spacing: 0.04em;
 }
 
-.portal-hero-copy p {
-  margin: 14px auto 0;
-  max-width: 660px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--taiko-wood);
-  background: rgba(255, 255, 255, 0.72);
-  padding: 6px 18px;
+.hero-feature-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hf-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
   border-radius: 999px;
-  border: 2px solid rgba(35, 24, 21, 0.16);
+  background: #ffffff;
+  border: 2px solid var(--taiko-ink);
+  box-shadow: 0 2px 0 rgba(35, 24, 21, 0.85);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--taiko-ink);
+}
+
+.portal-hero-copy p {
+  position: relative;
+  z-index: 1;
+  margin: 12px auto 0;
+  max-width: 680px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--taiko-wood);
+  background: rgba(255, 255, 255, 0.86);
+  padding: 7px 20px;
+  border-radius: 999px;
+  border: 2.5px solid rgba(35, 24, 21, 0.22);
+  box-shadow: 0 3px 10px rgba(180, 83, 9, 0.1);
 }
 
 /* Grade Selection Grid (Taiko Difficulty Cards: 梅 / 竹 / 松 / 鬼) */
@@ -376,18 +468,18 @@ html, body {
   align-items: center;
   text-align: center;
   padding: 22px 16px 18px;
-  border-radius: 24px;
+  border-radius: 26px;
   border: 4px solid var(--taiko-ink);
   background: #ffffff;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 8px 0 var(--taiko-ink);
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
+  box-shadow: 0 8px 0 var(--taiko-ink), inset 0 3px 0 rgba(255, 255, 255, 0.78);
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
 }
 
 .grade-adv-card:hover {
   transform: translateY(-6px) scale(1.02);
-  box-shadow: 0 13px 0 var(--taiko-ink);
+  box-shadow: 0 13px 0 var(--taiko-ink), inset 0 3px 0 rgba(255, 255, 255, 0.9);
 }
 
 .grade-adv-card:active {
@@ -395,13 +487,13 @@ html, body {
   box-shadow: 0 3px 0 var(--taiko-ink);
 }
 
-.p3-card { background: linear-gradient(180deg, #ecfdf5 0%, #bbf7d0 100%); }
-.p4-card { background: linear-gradient(180deg, #fff5eb 0%, #ffd28a 100%); }
-.p5-card { background: linear-gradient(180deg, #e0f7ff 0%, #99e2ff 100%); }
-.p6-card { background: linear-gradient(180deg, #f3e8ff 0%, #d8b4fe 100%); }
+.p3-card { background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 52%, #86efac 100%); }
+.p4-card { background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 50%, #fdba74 100%); }
+.p5-card { background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 50%, #7dd3fc 100%); }
+.p6-card { background: linear-gradient(180deg, #faf5ff 0%, #f3e8ff 50%, #d8b4fe 100%); }
 
 .grade-adv-card.featured {
-  box-shadow: 0 8px 0 var(--taiko-ink), 0 0 0 4px var(--taiko-red);
+  box-shadow: 0 8px 0 var(--taiko-ink), 0 0 0 4px var(--taiko-red), inset 0 3px 0 rgba(255, 255, 255, 0.85);
 }
 
 .featured-ribbon {
@@ -4402,12 +4494,33 @@ select,
     justify-content: flex-start;
   }
 
+  .hero-plaque-ensemble {
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .hero-recorder {
+    width: 52px;
+    height: 98px;
+  }
+
   .taiko-title-plaque {
-    padding: 10px 18px 12px;
+    padding: 10px 14px 12px;
+    border-radius: 22px;
+  }
+
+  .hero-feature-pills {
+    gap: 5px;
+    margin-top: 7px;
+  }
+
+  .hf-pill {
+    font-size: 10px;
+    padding: 2px 8px;
   }
 
   .portal-hero-copy h2 {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .portal-hero-copy p {
